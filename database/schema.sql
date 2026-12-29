@@ -13,6 +13,7 @@ DROP TABLE IF EXISTS examenes CASCADE;
 DROP TABLE IF EXISTS personal_cargos CASCADE;
 DROP TABLE IF EXISTS usuarios CASCADE;
 DROP TABLE IF EXISTS roles CASCADE;
+DROP TABLE IF EXISTS sedes_costos_adicionales CASCADE;
 DROP TABLE IF EXISTS sedes CASCADE;
 
 -- 1. Módulo de Sedes e Infraestructura
@@ -26,6 +27,19 @@ CREATE TABLE sedes (
     volumen_mensual_esperado INT DEFAULT 1,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 1b. Costos fijos adicionales configurables por sede.
+CREATE TABLE sedes_costos_adicionales (
+    id SERIAL PRIMARY KEY,
+    sede_id VARCHAR(20) NOT NULL REFERENCES sedes(id) ON DELETE CASCADE,
+    nombre VARCHAR(100) NOT NULL,
+    valor_mensual NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (valor_mensual >= 0),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_sedes_costos_adicionales_sede
+    ON sedes_costos_adicionales (sede_id);
 
 -- 2. Módulo de Usuarios y Seguridad (RBAC)
 CREATE TABLE roles (

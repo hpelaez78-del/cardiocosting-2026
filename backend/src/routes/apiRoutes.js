@@ -9,6 +9,10 @@ const {
   createSede,
   getSedes,
   updateSede,
+  getCostosAdicionalesSede,
+  createCostoAdicionalSede,
+  updateCostoAdicionalSede,
+  deleteCostoAdicionalSede,
 } = require('../controllers/sedesController');
 const {
   createPersonal,
@@ -54,6 +58,10 @@ router.use(auditarMutaciones);
 router.get('/sedes', getSedes);
 router.post('/sedes', soloAdmin, createSede);
 router.put('/sedes/:id', soloAdmin, updateSede);
+router.get('/sedes/:id/costos-adicionales', getCostosAdicionalesSede);
+router.post('/sedes/:id/costos-adicionales', soloAdmin, createCostoAdicionalSede);
+router.put('/sedes/:id/costos-adicionales/:costoId', soloAdmin, updateCostoAdicionalSede);
+router.delete('/sedes/:id/costos-adicionales/:costoId', soloAdmin, deleteCostoAdicionalSede);
 
 // Volúmenes mensuales por sede y examen.
 router.get('/volumenes/sede/:sedeId', obtenerVolumenesSede);

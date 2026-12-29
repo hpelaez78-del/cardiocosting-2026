@@ -28,6 +28,11 @@ const evaluarSede = async (req, res) => {
          servicios_publicos AS servicios,
          nomina_admin AS admin,
          mantenimiento_otros AS mtto,
+         COALESCE((
+           SELECT SUM(ca.valor_mensual)
+           FROM sedes_costos_adicionales ca
+           WHERE ca.sede_id = sedes.id
+         ), 0) AS otros_costos_fijos,
          volumen_mensual_esperado AS volumen
        FROM sedes
        WHERE id = $1;`,

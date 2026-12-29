@@ -62,6 +62,19 @@ const capturarAntes = async (req) => {
   if (entidad === 'sedes') {
     const id = partes[3];
     if (!id) return null;
+
+    if (partes.includes('costos-adicionales')) {
+      const costoId = partes[5];
+      if (!costoId) return null;
+      const result = await pool.query(
+        `SELECT id, sede_id, nombre, valor_mensual
+         FROM sedes_costos_adicionales
+         WHERE id = $1 AND sede_id = $2;`,
+        [costoId, id]
+      );
+      return result.rows[0] || null;
+    }
+
     const result = await pool.query('SELECT * FROM sedes WHERE id = $1;', [id]);
     return result.rows[0] || null;
   }

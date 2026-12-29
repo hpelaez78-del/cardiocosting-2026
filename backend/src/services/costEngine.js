@@ -28,7 +28,8 @@ const calcularCostoExamen = (examen, rolesMap, sede) => {
     Number(sede.arriendo ?? sede.arriendo_mensual ?? 0) +
     Number(sede.servicios ?? sede.servicios_publicos ?? 0) +
     Number(sede.admin ?? sede.nomina_admin ?? 0) +
-    Number(sede.mtto ?? sede.mantenimiento_otros ?? 0);
+    Number(sede.mtto ?? sede.mantenimiento_otros ?? 0) +
+    Number(sede.otrosCostosFijos ?? sede.otros_costos_fijos ?? 0);
 
   const volumen = Number(sede.volumen ?? sede.volumen_mensual_esperado ?? 1) || 1;
   const costoFijoPorUnidad = volumen > 0 ? gastosFijosSede / volumen : 0;

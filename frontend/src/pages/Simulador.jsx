@@ -231,7 +231,7 @@ export default function Simulador() {
           <li><strong>Sede:</strong> sede cuyo modelo de costos se va a simular.</li>
           <li><strong>Convenio:</strong> tarifa base del escenario.</li>
           <li><strong>Incremento tarifario %:</strong> porcentaje de ajuste sobre las tarifas del convenio.</li>
-          <li><strong>Variación de volumen %:</strong> cambia el volumen de la sede y recalcula el costo fijo unitario; no solo escala la cantidad de exámenes.</li>
+          <li><strong>Variación de volumen %:</strong> cambia el volumen de la sede y recalcula el costo fijo unitario; el costo fijo incluye los costos adicionales configurados en la sede.</li>
           <li><strong>Nombre del escenario:</strong> etiqueta con la que se guarda en el historial.</li>
         </ul>
         <p>

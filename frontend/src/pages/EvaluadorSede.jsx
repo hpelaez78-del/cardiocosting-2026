@@ -94,7 +94,7 @@ export default function EvaluadorSede() {
           <li><strong>Sede:</strong> sede evaluada. El costo fijo se prorratea según su volumen.</li>
           <li><strong>Convenio:</strong> tarifa con la que se valora cada examen.</li>
           <li><strong>Tarifa convenio:</strong> precio acordado para el examen en el convenio seleccionado.</li>
-          <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario.</li>
+          <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario, incluidos los costos fijos adicionales de la sede.</li>
           <li><strong>Utilidad:</strong> tarifa menos costo total.</li>
           <li><strong>Margen %:</strong> utilidad dividida por la tarifa. Un margen negativo indica que la tarifa no cubre el costo.</li>
         </ul>

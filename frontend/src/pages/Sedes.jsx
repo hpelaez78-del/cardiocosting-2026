@@ -16,6 +16,13 @@ const nuevaSedeVacia = () => ({
   volumen: 1,
 });
 
+const formatCOP = (value) =>
+  new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0);
+
 export default function Sedes() {
   const [sedes, setSedes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,13 +30,20 @@ export default function Sedes() {
   const [error, setError] = useState('');
   const [newSede, setNewSede] = useState(nuevaSedeVacia);
   const [creating, setCreating] = useState(false);
+  const [sedeCostosId, setSedeCostosId] = useState('');
+  const [nuevoCosto, setNuevoCosto] = useState({ nombre: '', valor_mensual: '' });
+  const [creandoCosto, setCreandoCosto] = useState(false);
+  const [guardandoCostoId, setGuardandoCostoId] = useState(null);
+  const [costosError, setCostosError] = useState('');
   const { puede } = useAuth();
   const { setSedes: setSedesContext } = useSedeContext();
 
   const esAdministrador = puede(ROLES.ADMINISTRADOR);
 
-  const fetchSedes = useCallback(async () => {
-    setLoading(true);
+  const fetchSedes = useCallback(async (mostrarLoading = true) => {
+    if (mostrarLoading) {
+      setLoading(true);
+    }
 
     try {
       const res = await api.get('/sedes');
@@ -40,7 +54,9 @@ export default function Sedes() {
     } catch (err) {
       setError(err?.response?.data?.error || 'No se pudieron cargar las sedes.');
     } finally {
-      setLoading(false);
+      if (mostrarLoading) {
+        setLoading(false);
+      }
     }
   }, [setSedesContext]);
 
@@ -103,6 +119,145 @@ export default function Sedes() {
     );
   };
 
+  const sedeCostos = sedes.find((sede) => sede.id === sedeCostosId) || sedes[0] || null;
+
+  const updateCostoField = (sedeId, costoId, field, value) => {
+    setSedes((current) =>
+      current.map((sede) =>
+        sede.id === sedeId
+          ? {
+              ...sede,
+              costos_adicionales: (sede.costos_adicionales || []).map((costo) =>
+                costo.id === costoId ? { ...costo, [field]: value } : costo
+              ),
+            }
+          : sede
+      )
+    );
+  };
+
+  const actualizarCostosSede = (sedeId, transformarCostos) => {
+    const siguiente = sedes.map((sede) => {
+      if (sede.id !== sedeId) {
+        return sede;
+      }
+
+      const extrasActuales = sede.costos_adicionales || [];
+      const otrosActuales = Number(sede.otros_costos_fijos) || 0;
+      const totalActual = Number(sede.total_costos_fijos) || 0;
+      const baseTotal = totalActual - otrosActuales;
+      const extrasNuevos = transformarCostos(extrasActuales);
+      const otrosNuevos = extrasNuevos.reduce(
+        (suma, item) => suma + (Number(item.valor_mensual) || 0),
+        0
+      );
+
+      return {
+        ...sede,
+        costos_adicionales: extrasNuevos,
+        otros_costos_fijos: otrosNuevos,
+        total_costos_fijos: baseTotal + otrosNuevos,
+      };
+    });
+
+    setSedes(siguiente);
+    setSedesContext(siguiente);
+  };
+
+  const handleAddCosto = async (event) => {
+    event.preventDefault();
+    if (!sedeCostos) {
+      return;
+    }
+
+    setCreandoCosto(true);
+    setCostosError('');
+
+    try {
+      const respuesta = await api.post(
+        `/sedes/${encodeURIComponent(sedeCostos.id)}/costos-adicionales`,
+        {
+          nombre: nuevoCosto.nombre,
+          valor_mensual: Number(nuevoCosto.valor_mensual) || 0,
+        }
+      );
+
+      const nuevoCostoCreado = respuesta?.data?.data;
+
+      if (nuevoCostoCreado) {
+        actualizarCostosSede(sedeCostos.id, (extras) => [...extras, nuevoCostoCreado]);
+      } else {
+        await fetchSedes(false);
+      }
+
+      setNuevoCosto({ nombre: '', valor_mensual: '' });
+    } catch (err) {
+      setCostosError(err?.response?.data?.error || 'No se pudo agregar el costo adicional.');
+    } finally {
+      setCreandoCosto(false);
+    }
+  };
+
+  const handleSaveCosto = async (costo) => {
+    if (!sedeCostos) {
+      return;
+    }
+
+    setGuardandoCostoId(costo.id);
+    setCostosError('');
+
+    try {
+      const respuesta = await api.put(
+        `/sedes/${encodeURIComponent(sedeCostos.id)}/costos-adicionales/${costo.id}`,
+        {
+          nombre: costo.nombre,
+          valor_mensual: Number(costo.valor_mensual) || 0,
+        }
+      );
+
+      const costoActualizado = respuesta?.data?.data;
+
+      if (costoActualizado) {
+        actualizarCostosSede(sedeCostos.id, (extras) =>
+          extras.map((item) => (item.id === costo.id ? costoActualizado : item))
+        );
+      } else {
+        await fetchSedes(false);
+      }
+    } catch (err) {
+      setCostosError(err?.response?.data?.error || 'No se pudo actualizar el costo adicional.');
+    } finally {
+      setGuardandoCostoId(null);
+    }
+  };
+
+  const handleDeleteCosto = async (costo) => {
+    if (!sedeCostos) {
+      return;
+    }
+
+    const confirmar = window.confirm(
+      `¿Eliminar el costo adicional "${costo.nombre}" de la sede "${sedeCostos.nombre}"?`
+    );
+
+    if (!confirmar) {
+      return;
+    }
+
+    setCostosError('');
+
+    try {
+      await api.delete(
+        `/sedes/${encodeURIComponent(sedeCostos.id)}/costos-adicionales/${costo.id}`
+      );
+      actualizarCostosSede(sedeCostos.id, (extras) =>
+        extras.filter((item) => item.id !== costo.id)
+      );
+    } catch (err) {
+      setCostosError(err?.response?.data?.error || 'No se pudo eliminar el costo adicional.');
+    }
+  };
+
   if (loading) {
     return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">Cargando sedes...</div>;
   }
@@ -111,7 +266,7 @@ export default function Sedes() {
     <div className="max-w-7xl">
       <AyudaPantalla titulo="Ayuda · Paso 1: Sedes">
         <p>
-          Registra las sedes y sus costos fijos mensuales. El volumen de la sede se administra en el paso 6 (Volúmenes) y aquí solo se muestra.
+          Registra las sedes, sus cuatro costos fijos base y los costos fijos adicionales que necesite. El volumen de la sede se administra en el paso 6 (Volúmenes) y aquí solo se muestra.
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>ID:</strong> identifica la sede en todo el sistema; no se puede cambiar después de crearla.</li>
@@ -121,9 +276,10 @@ export default function Sedes() {
           <li><strong>Nómina administrativa:</strong> costo mensual del personal administrativo de la sede.</li>
           <li><strong>Mantenimiento:</strong> mantenimiento, reparaciones y otros costos fijos.</li>
           <li><strong>Volumen inicial:</strong> volumen mensual esperado al crear la sede; después se ajusta por examen en Volúmenes.</li>
+          <li><strong>Costos adicionales:</strong> al final de la página se pueden agregar conceptos ilimitados por sede (seguros, licencias, arrendamiento de equipos, etc.). Se suman al costo fijo mensual.</li>
         </ul>
         <p>
-          Para editar una sede existente, modifica su nombre o sus costos fijos en la fila y pulsa <strong>Guardar</strong>. Los cambios quedan registrados en Auditoría.
+          Para editar una sede existente, modifica su nombre o sus cuatro costos base en la fila y pulsa <strong>Guardar</strong>. Los costos adicionales se administran en la sección <strong>Costos adicionales por sede</strong>, al final de la página. Ambos cambios quedan registrados en Auditoría.
         </p>
       </AyudaPantalla>
 
@@ -132,9 +288,21 @@ export default function Sedes() {
           <p className="text-sm uppercase tracking-[0.2em] text-lime-700">Configuración</p>
           <h1 className="text-3xl font-bold text-slate-900">Sedes y Costos Fijos</h1>
         </div>
-        <Link to="/volumenes" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-slate-300">
-          Volúmenes por examen
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {sedes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => document.getElementById('costos-adicionales')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              title="Ir a la sección de costos fijos adicionales de la sede."
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-sky-300 hover:text-sky-700"
+            >
+              Costos adicionales
+            </button>
+          )}
+          <Link to="/volumenes" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-slate-300">
+            Volúmenes por examen
+          </Link>
+        </div>
       </div>
 
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
@@ -212,6 +380,163 @@ export default function Sedes() {
           </tbody>
         </table>
       </div>
+
+      {sedes.length > 0 && sedeCostos && (
+        <section id="costos-adicionales" className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Costos fijos</p>
+              <h2 className="mt-1 text-xl font-bold text-slate-900">Costos adicionales por sede</h2>
+              <p className="mt-2 max-w-2xl text-sm text-slate-500">
+                Agrega los conceptos mensuales que necesite la sede. Se suman a los cuatro costos base y se prorratean en el costo por examen.
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-500" htmlFor="costos-sede">Sede</label>
+              <select
+                id="costos-sede"
+                value={sedeCostos.id}
+                onChange={(event) => {
+                  setSedeCostosId(event.target.value);
+                  setCostosError('');
+                }}
+                title="Sede cuyos costos adicionales se consultan o editan."
+                className="rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-sm"
+              >
+                {sedes.map((sede) => (
+                  <option key={sede.id} value={sede.id}>{sede.nombre}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {costosError && (
+            <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{costosError}</div>
+          )}
+
+          {!esAdministrador && (
+            <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+              Tu rol solo permite consultar los costos adicionales de la sede.
+            </div>
+          )}
+
+          {esAdministrador && (
+            <form onSubmit={handleAddCosto} className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 md:grid-cols-[1fr_220px_auto]">
+              <input
+                value={nuevoCosto.nombre}
+                onChange={(event) => setNuevoCosto({ ...nuevoCosto, nombre: event.target.value })}
+                placeholder="Concepto (ej. Seguros, licencias, equipos...)"
+                aria-label="Nombre del costo adicional"
+                title="Nombre del costo fijo adicional que quieres agregar a la sede."
+                className="rounded border border-slate-200 bg-white p-2 text-slate-800"
+                required
+              />
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={nuevoCosto.valor_mensual}
+                onChange={(event) => setNuevoCosto({ ...nuevoCosto, valor_mensual: event.target.value })}
+                placeholder="Valor mensual"
+                aria-label="Valor mensual del costo adicional"
+                title="Valor mensual en pesos colombianos. Se suma al costo fijo mensual de la sede."
+                className="rounded border border-slate-200 bg-white p-2 text-slate-800"
+                required
+              />
+              <button type="submit" disabled={creandoCosto} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-60">
+                {creandoCosto ? 'Agregando...' : 'Adicionar costo'}
+              </button>
+            </form>
+          )}
+
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="min-w-full text-left text-sm text-slate-700">
+              <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
+                <tr>
+                  <th className="p-3">Concepto</th>
+                  <th className="p-3">Valor mensual</th>
+                  <th className="p-3">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(sedeCostos.costos_adicionales || []).map((costo) => (
+                  <tr key={costo.id} className="border-t border-slate-200">
+                    <td className="p-3">
+                      {esAdministrador ? (
+                        <input
+                          value={costo.nombre ?? ''}
+                          onChange={(event) => updateCostoField(sedeCostos.id, costo.id, 'nombre', event.target.value)}
+                          aria-label={`Nombre del costo adicional ${costo.nombre}`}
+                          title="Nombre del concepto. No puede repetirse en la misma sede."
+                          className="w-64 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
+                        />
+                      ) : (
+                        <span className="font-medium text-slate-900">{costo.nombre}</span>
+                      )}
+                    </td>
+                    <td className="p-3">
+                      {esAdministrador ? (
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={costo.valor_mensual ?? 0}
+                          onChange={(event) => updateCostoField(sedeCostos.id, costo.id, 'valor_mensual', event.target.value)}
+                          aria-label={`Valor mensual de ${costo.nombre}`}
+                          title="Valor mensual en pesos colombianos de este costo adicional."
+                          className="w-40 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
+                        />
+                      ) : (
+                        <span>{formatCOP(costo.valor_mensual)}</span>
+                      )}
+                    </td>
+                    <td className="p-3">
+                      {esAdministrador ? (
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSaveCosto(costo)}
+                            disabled={guardandoCostoId === costo.id}
+                            className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-50"
+                          >
+                            {guardandoCostoId === costo.id ? 'Guardando...' : 'Guardar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCosto(costo)}
+                            className="rounded border border-rose-200 bg-rose-50 px-3 py-2 font-medium text-rose-700 hover:bg-rose-100"
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-500">Solo lectura</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {(sedeCostos.costos_adicionales || []).length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="p-5 text-center text-sm text-slate-500">
+                      Esta sede todavía no tiene costos adicionales.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-sm">
+            <span className="text-slate-500">
+              Total adicional: <strong className="text-slate-800">{formatCOP(sedeCostos.otros_costos_fijos)}</strong>
+            </span>
+            <span className="text-slate-600">
+              Total costos fijos de la sede (base + adicionales):{' '}
+              <strong className="text-lg text-slate-900">{formatCOP(sedeCostos.total_costos_fijos)}</strong>
+            </span>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

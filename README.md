@@ -33,7 +33,7 @@ cd backend
 npm run migrate
 ```
 
-Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría y `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen.
+Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen y `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede.
 
 ## Configuración del backend
 
@@ -119,6 +119,7 @@ No uses `0.0.0.0` en redes que no controlas.
 |---|---|---|---|
 | Consultar sedes, nómina, insumos, convenios, exámenes, volúmenes, evaluador y simulador | Sí | Sí | Sí |
 | Crear/editar costos fijos y sedes | Sí | No | No |
+| Gestionar costos fijos adicionales por sede | Sí | No | No |
 | Crear/editar/eliminar exámenes | Sí | No | No |
 | Asignar minutos de roles adicionales por examen | Sí | No | No |
 | Crear/editar nómina (`personal_cargos`) | Sí | No | No |
@@ -139,7 +140,7 @@ El menú ordena la preparación de datos antes de simular: **1 Sedes, 2 Personal
 
 - **Costo por minuto:** `sueldo_base × (1 + provisiones/100) / horas_mes / 60`. Los roles `medico` y `asistencial` usan los minutos base de cada examen; los roles adicionales usan los minutos configurados en la tabla `examen_roles_minutos` para cada examen.
 - **Costo del examen:** minutos médicos/asistenciales, minutos de roles adicionales, insumos, depreciación de equipos y la parte prorrateada de los gastos fijos de la sede.
-- **Gastos fijos:** se dividen entre el volumen mensual de la sede.
+- **Costos fijos:** se suman los cuatro costos base de la sede (arriendo, servicios, nómina administrativa y mantenimiento) más los conceptos adicionales de `sedes_costos_adicionales`. El total se divide entre el volumen mensual de la sede.
 - **Volumen por sede y examen:** si la sede tiene filas en `volumenes_sede_examen`, se usan esos valores; si no tiene ninguna, su volumen se reparte entre los exámenes según el mix global (`examenes.volumen_mes_proyectado`). Al guardar volúmenes explícitos, se recalcula el total de la sede.
 - **Insumos detallados:** si un examen tiene filas en `insumos_detalle`, su costo de insumos es la suma de esas filas; en caso contrario se usa `examenes.costo_insumos_directos`.
 - **Convenio General:** al iniciar, el backend lo crea si no existe y completa sus tarifas faltantes con la tarifa SOAT de referencia de cada examen. No genera tarifas en 0. Un 0 solo aparece si se configuró explícitamente.
@@ -174,6 +175,7 @@ Todos bajo `/api/v1`. Salvo `POST /auth/login`, requieren `Authorization: Bearer
 
 - `POST /auth/login`, `GET /auth/me`, `POST /auth/password`
 - `GET /sedes`, `POST /sedes`, `PUT /sedes/:id`
+- `GET /sedes/:id/costos-adicionales`, `POST /sedes/:id/costos-adicionales`, `PUT /sedes/:id/costos-adicionales/:costoId`, `DELETE /sedes/:id/costos-adicionales/:costoId`
 - `GET /volumenes/sede/:sedeId`, `PUT /volumenes/sede/:sedeId`
 - `GET /personal`, `POST /personal`, `PUT /personal/:id`
 - `GET /examenes`, `POST /examenes`, `PUT /examenes/:id`, `DELETE /examenes/:id`, `GET /examenes/:id/roles`, `PUT /examenes/:id/roles`

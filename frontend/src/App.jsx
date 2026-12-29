@@ -1,7 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AppShell from './components/layout/AppShell';
 import Auditoria from './pages/Auditoria';
-import { AuthProvider } from './context/AuthContext';
+import Configuracion from './pages/Configuracion';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { SedeProvider } from './context/SedeContext';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -17,6 +18,20 @@ import Simulador from './pages/Simulador';
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
   return token ? children : <Navigate to="/login" replace />;
+};
+
+const RutaPermiso = ({ permiso, children }) => {
+  const { tienePermiso } = useAuth();
+
+  if (!tienePermiso(permiso)) {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
+        No tienes permisos para acceder a este módulo. Solicita acceso al administrador.
+      </div>
+    );
+  }
+
+  return children;
 };
 
 export default function App() {
@@ -35,15 +50,43 @@ export default function App() {
               }
             >
               <Route index element={<Dashboard />} />
-              <Route path="evaluador" element={<EvaluadorSede />} />
-              <Route path="sedes" element={<Sedes />} />
-              <Route path="examenes" element={<Examenes />} />
-              <Route path="personal" element={<Personal />} />
-              <Route path="convenios" element={<Convenios />} />
-              <Route path="insumos" element={<Insumos />} />
-              <Route path="volumenes" element={<Volumenes />} />
-              <Route path="simulador" element={<Simulador />} />
-              <Route path="auditoria" element={<Auditoria />} />
+              <Route
+                path="evaluador"
+                element={<RutaPermiso permiso="evaluador.ver"><EvaluadorSede /></RutaPermiso>}
+              />
+              <Route
+                path="sedes"
+                element={<RutaPermiso permiso="sedes.ver"><Sedes /></RutaPermiso>}
+              />
+              <Route
+                path="examenes"
+                element={<RutaPermiso permiso="examenes.ver"><Examenes /></RutaPermiso>}
+              />
+              <Route
+                path="personal"
+                element={<RutaPermiso permiso="personal.ver"><Personal /></RutaPermiso>}
+              />
+              <Route
+                path="convenios"
+                element={<RutaPermiso permiso="convenios.ver"><Convenios /></RutaPermiso>}
+              />
+              <Route
+                path="insumos"
+                element={<RutaPermiso permiso="insumos.ver"><Insumos /></RutaPermiso>}
+              />
+              <Route
+                path="volumenes"
+                element={<RutaPermiso permiso="volumenes.ver"><Volumenes /></RutaPermiso>}
+              />
+              <Route
+                path="simulador"
+                element={<RutaPermiso permiso="simulador.ver"><Simulador /></RutaPermiso>}
+              />
+              <Route
+                path="auditoria"
+                element={<RutaPermiso permiso="auditoria.ver"><Auditoria /></RutaPermiso>}
+              />
+              <Route path="configuracion" element={<Configuracion />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

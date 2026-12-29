@@ -2,15 +2,9 @@ const pool = require('../config/db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { registrarIntentoFallido, limpiarIntentos } = require('../middlewares/loginRateLimit');
+const { obtenerPermisosRol } = require('../services/permisosService');
 const { responderError } = require('../utils/httpErrors');
-
-const esPasswordValida = (password) => {
-  if (typeof password !== 'string' || password.length < 10) {
-    return false;
-  }
-
-  return /[A-Za-z]/.test(password) && /\d/.test(password);
-};
+const { MENSAJE_PASSWORD, esPasswordValida } = require('../utils/passwordPolicy');
 
 const login = async (req, res) => {
   const { email, password } = req.body || {};
@@ -21,7 +15,7 @@ const login = async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT u.id, u.nombre, u.email, u.password_hash, u.activo, r.nombre AS rol
+      `SELECT u.id, u.nombre, u.email, u.password_hash, u.activo, u.role_id, u.sede_id, r.nombre AS rol
        FROM usuarios u
        JOIN roles r ON r.id = u.role_id
        WHERE LOWER(u.email) = LOWER($1)
@@ -40,6 +34,7 @@ const login = async (req, res) => {
     }
 
     limpiarIntentos(req.loginRateLimitKey);
+    const permisos = await obtenerPermisosRol(usuario.role_id, usuario.rol);
 
     const token = jwt.sign({ id: usuario.id }, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXPIRES_IN || '8h',
@@ -53,6 +48,9 @@ const login = async (req, res) => {
         nombre: usuario.nombre,
         email: usuario.email,
         rol: usuario.rol,
+        roleId: usuario.role_id,
+        sedeId: usuario.sede_id,
+        permisos,
       },
     });
   } catch (error) {
@@ -70,9 +68,7 @@ const cambiarPassword = async (req, res) => {
   }
 
   if (!esPasswordValida(nueva)) {
-    return res.status(400).json({
-      error: 'La nueva contraseña debe tener al menos 10 caracteres, con letras y números.',
-    });
+    return res.status(400).json({ error: MENSAJE_PASSWORD });
   }
 
   if (actual === nueva) {

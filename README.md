@@ -33,7 +33,7 @@ cd backend
 npm run migrate
 ```
 
-Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen y `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede.
+Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen, `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede y `005_configuracion.sql` crea las tablas de permisos, permisos por rol y fórmulas de costos.
 
 ## Configuración del backend
 
@@ -115,34 +115,38 @@ No uses `0.0.0.0` en redes que no controlas.
 
 ## Roles y permisos
 
-| Acción | ADMINISTRADOR | FINANZAS | COORDINADOR_SEDE |
-|---|---|---|---|
-| Consultar sedes, nómina, insumos, convenios, exámenes, volúmenes, evaluador y simulador | Sí | Sí | Sí |
-| Crear/editar costos fijos y sedes | Sí | No | No |
-| Gestionar costos fijos adicionales por sede | Sí | No | No |
-| Crear/editar/eliminar exámenes | Sí | No | No |
-| Asignar minutos de roles adicionales por examen | Sí | No | No |
-| Crear/editar nómina (`personal_cargos`) | Sí | No | No |
-| Crear/editar insumos | Sí | No | No |
-| Crear convenios y editar tarifas | Sí | Sí | No |
-| Actualizar volúmenes por sede y examen | Sí | No | Sí |
-| Guardar escenarios del simulador | Sí | Sí | No |
-| Consultar historial de escenarios | Sí | Sí | Sí |
-| Consultar auditoría de cambios | Sí | No | No |
+Los roles y sus permisos se administran desde **Configuración → Roles y permisos**. El sistema parte de tres roles:
 
-Los permisos se validan en el backend en cada ruta; la interfaz oculta o deshabilita controles según el rol. El rol y el estado `activo` se consultan en la base de datos en cada petición, por lo que un cambio de rol o una desactivación aplican sin esperar a que expire el token.
+- `ADMINISTRADOR`: superusuario protegido. No se puede renombrar, eliminar ni quitarle permisos.
+- `FINANZAS`: permisos operativos de consulta, edición de convenios y guardado de simulaciones.
+- `COORDINADOR_SEDE`: permisos operativos de consulta y edición de volúmenes.
+
+Cada rol se compone de permisos granulares de **ver** y **editar** por módulo, más permisos de auditoría y configuración. Al marcar una acción de edición se agrega automáticamente el permiso de lectura correspondiente. Los usuarios se crean, editan, activan y desactivan en **Configuración → Usuarios**.
+
+El backend valida los permisos en cada ruta y consulta el estado `activo` y los permisos vigentes del rol en cada petición; un cambio de rol, de permisos o una desactivación aplica sin esperar a que expire el token. La interfaz oculta los módulos sin permiso y bloquea las rutas no autorizadas.
+
+## Configuración
+
+El módulo **Configuración** (menú Administración) tiene tres pestañas:
+
+- **Fórmulas de costos:** edición de expresiones matemáticas seguras para costo por minuto, costo de personal, costo de insumos, costo fijo unitario, costo total, utilidad y margen porcentual. Cada fórmula muestra sus variables permitidas. Se aceptan operadores `+ - * / ^ %`, paréntesis y funciones `min`, `max`, `abs`, `floor`, `ceil` y `round`. Las fórmulas se validan antes de guardarse; si una fórmula falla en tiempo de ejecución, el sistema usa la fórmula por defecto.
+- **Usuarios:** creación, edición, restablecimiento de contraseña, activación y desactivación. No se permite autodesactivarse ni dejar el sistema sin un administrador activo. Las cuentas se desactivan en lugar de borrarse para conservar historial y auditoría.
+- **Roles y permisos:** creación, edición y eliminación de roles; asignación de permisos de ver/editar por módulo.
+
+El rol `ADMINISTRADOR` es superusuario y está protegido. Los cambios de configuración se registran en Auditoría.
 
 ## Flujo de trabajo guiado
 
-El menú ordena la preparación de datos antes de simular: **1 Sedes, 2 Personal, 3 Exámenes, 4 Insumos, 5 Convenios, 6 Volúmenes, 7 Evaluador y 8 Simulador**. El Dashboard muestra la misma ruta y cada pantalla tiene una guía desplegable; cada campo incluye además una ayuda contextual al pasar el cursor o enfocarlo.
+El menú ordena la preparación de datos antes de simular: **1 Sedes, 2 Personal, 3 Exámenes, 4 Insumos, 5 Convenios, 6 Volúmenes, 7 Evaluador y 8 Simulador**. El Dashboard muestra la misma ruta y cada pantalla tiene una guía desplegable; cada campo incluye además una ayuda contextual al pasar el cursor o enfocarlo. Los módulos sin permiso para el rol no aparecen en el menú.
 
 ## Reglas de cálculo
 
+- **Fórmulas configurables:** las fórmulas por defecto están en `config_formulas` y se editan en Configuración. Las fórmulas descritas abajo corresponden a los valores por defecto.
 - **Costo por minuto:** `sueldo_base × (1 + provisiones/100) / horas_mes / 60`. Los roles `medico` y `asistencial` usan los minutos base de cada examen; los roles adicionales usan los minutos configurados en la tabla `examen_roles_minutos` para cada examen.
 - **Costo del examen:** minutos médicos/asistenciales, minutos de roles adicionales, insumos, depreciación de equipos y la parte prorrateada de los gastos fijos de la sede.
 - **Costos fijos:** se suman los cuatro costos base de la sede (arriendo, servicios, nómina administrativa y mantenimiento) más los conceptos adicionales de `sedes_costos_adicionales`. El total se divide entre el volumen mensual de la sede.
 - **Volumen por sede y examen:** si la sede tiene filas en `volumenes_sede_examen`, se usan esos valores; si no tiene ninguna, su volumen se reparte entre los exámenes según el mix global (`examenes.volumen_mes_proyectado`). Al guardar volúmenes explícitos, se recalcula el total de la sede.
-- **Insumos detallados:** si un examen tiene filas en `insumos_detalle`, su costo de insumos es la suma de esas filas; en caso contrario se usa `examenes.costo_insumos_directos`.
+- **Insumos detallados:** por defecto, si un examen tiene filas en `insumos_detalle`, su costo de insumos es la suma de esas filas; en caso contrario se usa `examenes.costo_insumos_directos`. La fórmula de insumos es configurable.
 - **Convenio General:** al iniciar, el backend lo crea si no existe y completa sus tarifas faltantes con la tarifa SOAT de referencia de cada examen. No genera tarifas en 0. Un 0 solo aparece si se configuró explícitamente.
 - **Edición de exámenes:** cambiar la tarifa SOAT de referencia o el volumen global de un examen no sobrescribe automáticamente las tarifas ya configuradas en los convenios ni los volúmenes explícitos por sede.
 - **Margen %:** se muestra «—» cuando la tarifa es 0, porque no está definido como porcentaje de una tarifa inexistente.
@@ -161,10 +165,10 @@ La interfaz usa la identidad de [cardiosigloxxi.com](https://cardiosigloxxi.com/
 
 - No hay credenciales por defecto en el código, la interfaz ni los seeds.
 - El inicio de sesión usa bcrypt, responde con un mensaje genérico ante credenciales incorrectas y limita los intentos fallidos (10 cada 15 minutos por IP + correo).
-- El token JWT expira a las 8 horas por defecto (`JWT_EXPIRES_IN`). El backend valida en cada petición que el usuario siga activo y con el rol vigente.
+- El token JWT expira a las 8 horas por defecto (`JWT_EXPIRES_IN`). El backend valida en cada petición que el usuario siga activo, el rol vigente y los permisos del rol.
 - No se aceptan orígenes CORS de terceros; el allowlist sale de `FRONTEND_URL` y de los puertos locales de desarrollo.
 - El cambio de contraseña está disponible desde el botón «Clave» de la barra superior (`POST /auth/password`).
-- Los cambios exitosos hechos por la API se registran en la tabla `auditoria` (usuario, acción, entidad, ruta, estado y detalles con contraseñas redactadas). En las actualizaciones y eliminaciones también se guarda el estado anterior del registro. Se consultan en la sección **Auditoría**, visible solo para administración.
+- Los cambios exitosos hechos por la API se registran en la tabla `auditoria` (usuario, acción, entidad, ruta, estado y detalles con contraseñas redactadas). En las actualizaciones y eliminaciones también se guarda el estado anterior del registro. Se consultan en **Auditoría**, visible para los roles con permiso `auditoria.ver`.
 - Los `.env`, `node_modules`, `dist` y respaldos están excluidos en `.gitignore`.
 - El volcado `backup.sql` antiguo se movió fuera del proyecto a `C:\Desarrollos\sigloXXI-respaldos\` y no debe commitearse.
 - Si el proyecto se compartió con los archivos `.env` o el volcado anteriores, rota la contraseña de PostgreSQL además del `JWT_SECRET`.
@@ -183,7 +187,12 @@ Todos bajo `/api/v1`. Salvo `POST /auth/login`, requieren `Authorization: Bearer
 - `GET /convenios`, `POST /convenios`, `GET /convenios/:convenioId/tarifas`, `PUT /convenios/tarifa`
 - `GET /evaluador/sede/:sedeId?convenioId=...`, `POST /simulador/escenario`
 - `GET /simulaciones?sedeId=...`, `GET /simulaciones/:id`, `POST /simulaciones`
-- `GET /auditoria?entidad=...&limit=...` (solo administración)
+- `GET /auditoria?entidad=...&limit=...`
+- `GET /referencias` (datos mínimos para selectores; disponible para cualquier sesión)
+- `GET /usuarios`, `POST /usuarios`, `PUT /usuarios/:id`, `DELETE /usuarios/:id` (desactivación lógica)
+- `GET /roles`, `POST /roles`, `PUT /roles/:id`, `DELETE /roles/:id`
+- `GET /permisos`
+- `GET /formulas`, `PUT /formulas/:clave`
 
 Se eliminaron las rutas legacy `/api/...` y `/costos`; el frontend usa `/api/v1`.
 
@@ -194,7 +203,7 @@ cd backend
 npm test
 ```
 
-Las pruebas unitarias cubren el motor de costos (incluidos los roles adicionales) y el reparto entero de volúmenes por sede.
+Las pruebas unitarias cubren el motor de costos (incluidos los roles adicionales y los costos fijos adicionales), el motor de fórmulas configurables y el reparto entero de volúmenes por sede.
 
 ## Estructura
 
@@ -203,10 +212,9 @@ backend/
   src/
     config/       Conexión y convenio General
     controllers/  Lógica de cada módulo
-    middlewares/  Autenticación, roles y rate limit del login
+    middlewares/  Autenticación, permisos y rate limit del login
     routes/       Definición de endpoints
-    security/     Constantes de roles
-    services/     Motor de costos, convenios, tarifas y volúmenes
+    services/     Motor de costos, fórmulas, convenios, tarifas y volúmenes
     utils/        Validación y respuestas de error
   scripts/        Utilidades (crear usuario, migraciones)
   test/           Pruebas unitarias
@@ -217,9 +225,8 @@ database/
 frontend/
   src/
     api/          Cliente axios
-    auth/         Constantes de roles
-    context/      Sesión y sede activa
-    components/   Layout
+    context/      Sesión, permisos y sede activa
+    components/   Layout, ayuda y configuración
     pages/        Módulos de la aplicación
 ```
 

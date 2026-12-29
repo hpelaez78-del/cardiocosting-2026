@@ -2,6 +2,7 @@
 -- ADVERTENCIA: elimina y vuelve a crear las tablas. No ejecutar sobre una BD con datos.
 BEGIN;
 
+DROP TABLE IF EXISTS config_formulas CASCADE;
 DROP TABLE IF EXISTS auditoria CASCADE;
 DROP TABLE IF EXISTS simulaciones_historial CASCADE;
 DROP TABLE IF EXISTS tarifas_convenios CASCADE;
@@ -11,6 +12,8 @@ DROP TABLE IF EXISTS examen_roles_minutos CASCADE;
 DROP TABLE IF EXISTS insumos_detalle CASCADE;
 DROP TABLE IF EXISTS examenes CASCADE;
 DROP TABLE IF EXISTS personal_cargos CASCADE;
+DROP TABLE IF EXISTS rol_permisos CASCADE;
+DROP TABLE IF EXISTS permisos CASCADE;
 DROP TABLE IF EXISTS usuarios CASCADE;
 DROP TABLE IF EXISTS roles CASCADE;
 DROP TABLE IF EXISTS sedes_costos_adicionales CASCADE;
@@ -48,6 +51,19 @@ CREATE TABLE roles (
     descripcion TEXT
 );
 
+CREATE TABLE permisos (
+    clave VARCHAR(80) PRIMARY KEY,
+    grupo VARCHAR(60) NOT NULL,
+    nombre VARCHAR(120) NOT NULL,
+    descripcion TEXT
+);
+
+CREATE TABLE rol_permisos (
+    role_id INT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    permiso_clave VARCHAR(80) NOT NULL REFERENCES permisos(clave) ON DELETE CASCADE,
+    PRIMARY KEY (role_id, permiso_clave)
+);
+
 CREATE TABLE usuarios (
     id SERIAL PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
@@ -57,6 +73,13 @@ CREATE TABLE usuarios (
     sede_id VARCHAR(20) REFERENCES sedes(id),
     activo BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE config_formulas (
+    clave VARCHAR(60) PRIMARY KEY,
+    expresion TEXT NOT NULL,
+    actualizado_por INT REFERENCES usuarios(id) ON DELETE SET NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 3. Módulo de Personal y Tiempos de Atención

@@ -22,8 +22,8 @@ export default function EvaluadorSede() {
   useEffect(() => {
     const cargarConvenios = async () => {
       try {
-        const res = await api.get('/convenios');
-        const items = Array.isArray(res?.data) ? res.data : [];
+        const res = await api.get('/referencias');
+        const items = Array.isArray(res?.data?.convenios) ? res.data.convenios : [];
         setConvenios(items);
 
         const general = items.find(

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
+import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
 
@@ -27,6 +28,7 @@ const formatCOP = (val) =>
 export default function Dashboard() {
   const navigate = useNavigate();
   const { selectedSede } = useSedeContext();
+  const { tienePermiso } = useAuth();
   const [data, setData] = useState(null);
   const [convenios, setConvenios] = useState([]);
   const [insumosDetalle, setInsumosDetalle] = useState([]);
@@ -40,19 +42,28 @@ export default function Dashboard() {
     setError(null);
 
     try {
-      const [sedesRes, personalRes, conveniosRes, insumosRes] = await Promise.all([
-        api.get('/sedes'),
-        api.get('/personal'),
-        api.get('/convenios'),
-        api.get('/insumos'),
-      ]);
-
-      const sedes = Array.isArray(sedesRes?.data) ? sedesRes.data : [];
-      const roles = Array.isArray(personalRes?.data) ? personalRes.data : [];
-      const conveniosList = Array.isArray(conveniosRes?.data) ? conveniosRes.data : [];
-      const insumos = Array.isArray(insumosRes?.data) ? insumosRes.data : [];
+      const referenciasRes = await api.get('/referencias');
+      const referencias = referenciasRes?.data || {};
+      const sedes = Array.isArray(referencias.sedes) ? referencias.sedes : [];
+      const roles = Array.isArray(referencias.rolesPersonal) ? referencias.rolesPersonal : [];
+      const conveniosList = Array.isArray(referencias.convenios) ? referencias.convenios : [];
+      const catalogoExamenes = Array.isArray(referencias.examenes)
+        ? referencias.examenes.length
+        : 0;
 
       setConvenios(conveniosList);
+
+      let insumos = [];
+
+      if (tienePermiso('insumos.ver')) {
+        try {
+          const insumosRes = await api.get('/insumos');
+          insumos = Array.isArray(insumosRes?.data) ? insumosRes.data : [];
+        } catch (insumosError) {
+          console.error('No se pudieron cargar los insumos del dashboard:', insumosError);
+        }
+      }
+
       setInsumosDetalle(insumos);
 
       const generalConvenioId = conveniosList.find(
@@ -78,22 +89,36 @@ export default function Dashboard() {
       let examenes = [];
       let costosMinuto = {};
 
-      if (sedeActual) {
+      if (tienePermiso('evaluador.ver') && sedeActual) {
         const query = convenioActivo ? `?convenioId=${encodeURIComponent(convenioActivo)}` : '';
         const evaluacionRes = await api.get(`/evaluador/sede/${sedeActual.id}${query}`);
         examenes = Array.isArray(evaluacionRes?.data?.evaluacion) ? evaluacionRes.data.evaluacion : [];
         costosMinuto = evaluacionRes?.data?.costosMinuto || {};
       }
 
-      setData({ sedes, roles, examenes, sedeActual, costosMinuto });
+      setData({
+        sedes,
+        roles,
+        examenes,
+        sedeActual,
+        costosMinuto,
+        catalogoExamenes,
+      });
     } catch (err) {
       const apiError = err?.response?.data?.error || err?.message || 'Error de conexión';
       setError(apiError);
-      setData({ sedes: [], roles: [], examenes: [], sedeActual: null, costosMinuto: {} });
+      setData({
+        sedes: [],
+        roles: [],
+        examenes: [],
+        sedeActual: null,
+        costosMinuto: {},
+        catalogoExamenes: 0,
+      });
     } finally {
       setLoading(false);
     }
-  }, [selectedSede, selectedConvenioId, setSelectedConvenioId]);
+  }, [selectedSede, selectedConvenioId, setSelectedConvenioId, tienePermiso]);
 
   useEffect(() => {
     cargarDatosBD();
@@ -141,21 +166,15 @@ export default function Dashboard() {
   const sedes = Array.isArray(data.sedes) ? data.sedes : [];
   const examenes = Array.isArray(data.examenes) ? data.examenes : [];
   const costosMinuto = data.costosMinuto || {};
+  const catalogoExamenes = Number(data.catalogoExamenes) || 0;
   const sedeActual = data.sedeActual || sedes.find((s) => s.id === selectedSede) || sedes[0] || {
-    arriendo: 0,
-    servicios: 0,
-    admin: 0,
-    mtto: 0,
-    volumen: 1,
     nombre: 'Sin sede',
   };
+  const puedeVerResumen = tienePermiso('evaluador.ver');
 
   const cfijoUnitActual = examenes.length > 0
     ? Number(examenes[0].costoFijoProrrateado) || 0
-    : ((Number(sedeActual.arriendo) || 0) +
-        (Number(sedeActual.servicios) || 0) +
-        (Number(sedeActual.admin) || 0) +
-        (Number(sedeActual.mtto) || 0)) / (Number(sedeActual.volumen) || 1);
+    : 0;
 
   const evaluadorRows = examenes.map((ex) => ({
     ...ex,
@@ -199,15 +218,16 @@ export default function Dashboard() {
   ];
 
   const pasos = [
-    { paso: 1, to: '/sedes', label: 'Sedes', icon: Building2, badge: `${sedes.length} sedes activas` },
-    { paso: 2, to: '/personal', label: 'Personal', icon: Users, badge: `${roles.length} perfiles` },
-    { paso: 3, to: '/examenes', label: 'Exámenes', icon: Microscope, badge: `${examenes.length} procedimientos` },
-    { paso: 4, to: '/insumos', label: 'Insumos', icon: Boxes, badge: `${insumosDetalle.length} registros` },
-    { paso: 5, to: '/convenios', label: 'Convenios', icon: Stethoscope, badge: 'Tarifas por EPS' },
-    { paso: 6, to: '/volumenes', label: 'Volúmenes', icon: BarChart3, badge: `${totalVolumen.toLocaleString('es-CO', { maximumFractionDigits: 0 })} pacientes/mes` },
-    { paso: 7, to: '/evaluador', label: 'Evaluador', icon: Activity, badge: `${countGanancia} en ganancia` },
-    { paso: 8, to: '/simulador', label: 'Simulador', icon: TrendingUp, badge: 'Qué pasaría si...' },
+    { paso: 1, to: '/sedes', label: 'Sedes', icon: Building2, badge: `${sedes.length} sedes activas`, permiso: 'sedes.ver' },
+    { paso: 2, to: '/personal', label: 'Personal', icon: Users, badge: `${roles.length} perfiles`, permiso: 'personal.ver' },
+    { paso: 3, to: '/examenes', label: 'Exámenes', icon: Microscope, badge: `${catalogoExamenes} procedimientos`, permiso: 'examenes.ver' },
+    { paso: 4, to: '/insumos', label: 'Insumos', icon: Boxes, badge: `${insumosDetalle.length} registros`, permiso: 'insumos.ver' },
+    { paso: 5, to: '/convenios', label: 'Convenios', icon: Stethoscope, badge: 'Tarifas por EPS', permiso: 'convenios.ver' },
+    { paso: 6, to: '/volumenes', label: 'Volúmenes', icon: BarChart3, badge: totalVolumen > 0 ? `${totalVolumen.toLocaleString('es-CO', { maximumFractionDigits: 0 })} pacientes/mes` : 'Configura volúmenes', permiso: 'volumenes.ver' },
+    { paso: 7, to: '/evaluador', label: 'Evaluador', icon: Activity, badge: `${countGanancia} en ganancia`, permiso: 'evaluador.ver' },
+    { paso: 8, to: '/simulador', label: 'Simulador', icon: TrendingUp, badge: 'Qué pasaría si...', permiso: 'simulador.ver' },
   ];
+  const pasosVisibles = pasos.filter((tab) => tienePermiso(tab.permiso));
 
   return (
     <div className="space-y-6">
@@ -227,6 +247,8 @@ export default function Dashboard() {
         </p>
       </AyudaPantalla>
 
+      {puedeVerResumen ? (
+        <>
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">Convenio activo</p>
@@ -414,6 +436,12 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+        </>
+      ) : (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm">
+          Tu rol no tiene acceso al resumen financiero (Evaluador). Puedes usar los módulos habilitados desde la ruta de trabajo.
+        </div>
+      )}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-5">
@@ -425,7 +453,7 @@ export default function Dashboard() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {pasos.map((tab) => {
+          {pasosVisibles.map((tab) => {
             const Icon = tab.icon;
 
             return (

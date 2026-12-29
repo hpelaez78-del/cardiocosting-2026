@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AyudaPantalla from '../components/AyudaPantalla';
 import api from '../api/axiosConfig';
-import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
 
@@ -35,10 +34,10 @@ export default function Sedes() {
   const [creandoCosto, setCreandoCosto] = useState(false);
   const [guardandoCostoId, setGuardandoCostoId] = useState(null);
   const [costosError, setCostosError] = useState('');
-  const { puede } = useAuth();
+  const { tienePermiso } = useAuth();
   const { setSedes: setSedesContext } = useSedeContext();
 
-  const esAdministrador = puede(ROLES.ADMINISTRADOR);
+  const esAdministrador = tienePermiso('sedes.editar');
 
   const fetchSedes = useCallback(async (mostrarLoading = true) => {
     if (mostrarLoading) {
@@ -310,7 +309,7 @@ export default function Sedes() {
       {!esAdministrador && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
           Tu rol no permite modificar los costos fijos de las sedes.{' '}
-          {puede(ROLES.COORDINADOR_SEDE) && 'Los volúmenes por examen se editan en la sección Volúmenes.'}
+          {tienePermiso('volumenes.editar') && 'Los volúmenes por examen se editan en la sección Volúmenes.'}
         </div>
       )}
 

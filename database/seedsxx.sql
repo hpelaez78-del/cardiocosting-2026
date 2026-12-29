@@ -17,6 +17,75 @@ SELECT setval(
   (SELECT COUNT(*) > 0 FROM roles)
 );
 
+-- Catálogo de permisos del sistema.
+INSERT INTO permisos (clave, grupo, nombre, descripcion) VALUES
+('sedes.ver', 'Sedes', 'Ver sedes', 'Consultar sedes y costos fijos.'),
+('sedes.editar', 'Sedes', 'Editar sedes', 'Crear y editar sedes, sus costos base y sus costos adicionales.'),
+('personal.ver', 'Personal', 'Ver personal', 'Consultar roles y costos de nómina.'),
+('personal.editar', 'Personal', 'Editar personal', 'Crear y editar roles y costos de nómina.'),
+('examenes.ver', 'Exámenes', 'Ver exámenes', 'Consultar catálogo y parámetros de costos.'),
+('examenes.editar', 'Exámenes', 'Editar exámenes', 'Crear, editar y eliminar exámenes y sus roles adicionales.'),
+('insumos.ver', 'Insumos', 'Ver insumos', 'Consultar el detalle de insumos.'),
+('insumos.editar', 'Insumos', 'Editar insumos', 'Crear, editar y eliminar insumos.'),
+('convenios.ver', 'Convenios', 'Ver convenios', 'Consultar convenios y tarifas.'),
+('convenios.editar', 'Convenios', 'Editar convenios', 'Crear convenios y modificar tarifas.'),
+('volumenes.ver', 'Volúmenes', 'Ver volúmenes', 'Consultar volúmenes por sede y examen.'),
+('volumenes.editar', 'Volúmenes', 'Editar volúmenes', 'Actualizar volúmenes por sede y examen.'),
+('evaluador.ver', 'Evaluador', 'Ver evaluador', 'Consultar la evaluación financiera por sede.'),
+('simulador.ver', 'Simulador', 'Ver simulador', 'Consultar escenarios y proyectar resultados.'),
+('simulador.guardar', 'Simulador', 'Guardar escenarios', 'Guardar escenarios en el historial.'),
+('auditoria.ver', 'Auditoría', 'Ver auditoría', 'Consultar la auditoría de cambios.'),
+('usuarios.ver', 'Configuración', 'Ver usuarios', 'Consultar los usuarios del sistema.'),
+('usuarios.editar', 'Configuración', 'Editar usuarios', 'Crear, editar, activar y desactivar usuarios.'),
+('roles.ver', 'Configuración', 'Ver roles', 'Consultar roles y sus permisos.'),
+('roles.editar', 'Configuración', 'Editar roles', 'Crear, editar y eliminar roles y sus permisos.'),
+('formulas.ver', 'Configuración', 'Ver fórmulas', 'Consultar las fórmulas de costos.'),
+('formulas.editar', 'Configuración', 'Editar fórmulas', 'Modificar las fórmulas de costos.')
+ON CONFLICT (clave) DO NOTHING;
+
+-- Fórmulas de costos por defecto.
+INSERT INTO config_formulas (clave, expresion) VALUES
+('costo_minuto', 'sueldo_base * (1 + provisiones_pct / 100) / horas_mes / 60'),
+('costo_personal', 'minutos_medico * costo_minuto_medico + minutos_asistencial * costo_minuto_asistencial + costo_minutos_roles'),
+('costo_insumos', 'tiene_detalle * insumos_detalle + (1 - tiene_detalle) * insumos_directos'),
+('costo_fijo_unitario', 'costos_fijos / volumen'),
+('costo_total', 'costo_personal + costo_insumos + depreciacion + costo_fijo_unitario'),
+('utilidad', 'tarifa - costo_total'),
+('margen_pct', 'utilidad / tarifa * 100')
+ON CONFLICT (clave) DO NOTHING;
+
+-- Permisos por defecto de los roles del sistema.
+INSERT INTO rol_permisos (role_id, permiso_clave)
+SELECT r.id, p.clave
+FROM roles r
+CROSS JOIN permisos p
+WHERE r.nombre = 'ADMINISTRADOR'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO rol_permisos (role_id, permiso_clave)
+SELECT r.id, p.clave
+FROM roles r
+CROSS JOIN permisos p
+WHERE r.nombre = 'FINANZAS'
+  AND p.clave IN (
+    'sedes.ver', 'personal.ver', 'examenes.ver', 'insumos.ver',
+    'convenios.ver', 'convenios.editar', 'volumenes.ver',
+    'evaluador.ver', 'simulador.ver', 'simulador.guardar'
+  )
+ON CONFLICT DO NOTHING;
+
+INSERT INTO rol_permisos (role_id, permiso_clave)
+SELECT r.id, p.clave
+FROM roles r
+CROSS JOIN permisos p
+WHERE r.nombre = 'COORDINADOR_SEDE'
+  AND p.clave IN (
+    'sedes.ver', 'personal.ver', 'examenes.ver', 'insumos.ver',
+    'convenios.ver', 'volumenes.ver', 'volumenes.editar',
+    'evaluador.ver', 'simulador.ver'
+  )
+ON CONFLICT DO NOTHING;
+
 -- Carga de Sedes
 INSERT INTO sedes (id, nombre, arriendo_mensual, servicios_publicos, nomina_admin, mantenimiento_otros, volumen_mensual_esperado) VALUES
 ('ibague', 'Ibagué (Principal)', 12800000, 4200000, 26483678, 4905436, 2500),

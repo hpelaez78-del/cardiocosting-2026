@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
-import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
 
@@ -14,8 +13,8 @@ export default function Convenios() {
   const [error, setError] = useState('');
   const [newConvenio, setNewConvenio] = useState({ nombre_eps: '' });
   const [creating, setCreating] = useState(false);
-  const { puede } = useAuth();
-  const puedeEditar = puede(ROLES.ADMINISTRADOR, ROLES.FINANZAS);
+  const { tienePermiso } = useAuth();
+  const puedeEditar = tienePermiso('convenios.editar');
 
   const fetchConvenios = useCallback(async () => {
     setLoading(true);
@@ -123,7 +122,7 @@ export default function Convenios() {
           <li><strong>Tarifa acordada:</strong> valor que paga el convenio por cada examen.</li>
         </ul>
         <p>
-          Guarda cada tarifa modificada. La tarifa SOAT de referencia de Exámenes no sobrescribe estos valores. Los roles ADMINISTRADOR y FINANZAS pueden editar tarifas.
+          Guarda cada tarifa modificada. La tarifa SOAT de referencia de Exámenes no sobrescribe estos valores. Los roles con permiso de edición de convenios pueden modificar tarifas.
         </p>
       </AyudaPantalla>
 

@@ -64,6 +64,9 @@ export function AuthProvider({ children }) {
       limpiarSesion,
       recargarUsuario,
       puede: (...roles) => Boolean(usuario?.rol) && roles.includes(usuario.rol),
+      tienePermiso: (permiso) =>
+        usuario?.rol === 'ADMINISTRADOR' ||
+        (Array.isArray(usuario?.permisos) && usuario.permisos.includes(permiso)),
     }),
     [usuario, setSesion, limpiarSesion, recargarUsuario]
   );

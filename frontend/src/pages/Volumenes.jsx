@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
-import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
 
@@ -12,8 +11,8 @@ export default function Volumenes() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const { puede } = useAuth();
-  const puedeEditar = puede(ROLES.ADMINISTRADOR, ROLES.COORDINADOR_SEDE);
+  const { tienePermiso } = useAuth();
+  const puedeEditar = tienePermiso('volumenes.editar');
 
   const cargarVolumenes = useCallback(async () => {
     if (!selectedSede) {
@@ -67,8 +66,8 @@ export default function Volumenes() {
       setSuccess('Volúmenes guardados correctamente.');
       await cargarVolumenes();
 
-      const sedesRes = await api.get('/sedes');
-      setSedes(Array.isArray(sedesRes?.data) ? sedesRes.data : []);
+      const sedesRes = await api.get('/referencias');
+      setSedes(Array.isArray(sedesRes?.data?.sedes) ? sedesRes.data.sedes : []);
     } catch (err) {
       setError(err?.response?.data?.error || 'No se pudieron guardar los volúmenes.');
     } finally {

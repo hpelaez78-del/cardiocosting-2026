@@ -6,15 +6,29 @@ const {
   obtenerTarifasPorConvenio,
   actualizarTarifa,
 } = require('../controllers/conveniosController');
-const { verificarToken, verificarRol } = require('../middlewares/authMiddleware');
+const { verificarToken, verificarPermiso } = require('../middlewares/authMiddleware');
 const { auditarMutaciones } = require('../middlewares/auditMiddleware');
-const { ROLES } = require('../security/roles');
 
-const adminOFinanzas = verificarRol([ROLES.ADMINISTRADOR, ROLES.FINANZAS]);
-
-router.get('/', verificarToken, obtenerConvenios);
-router.post('/', verificarToken, adminOFinanzas, auditarMutaciones, crearConvenio);
-router.get('/:convenioId/tarifas', verificarToken, obtenerTarifasPorConvenio);
-router.put('/tarifa', verificarToken, adminOFinanzas, auditarMutaciones, actualizarTarifa);
+router.get('/', verificarToken, verificarPermiso('convenios.ver'), obtenerConvenios);
+router.post(
+  '/',
+  verificarToken,
+  verificarPermiso('convenios.editar'),
+  auditarMutaciones,
+  crearConvenio
+);
+router.get(
+  '/:convenioId/tarifas',
+  verificarToken,
+  verificarPermiso('convenios.ver'),
+  obtenerTarifasPorConvenio
+);
+router.put(
+  '/tarifa',
+  verificarToken,
+  verificarPermiso('convenios.editar'),
+  auditarMutaciones,
+  actualizarTarifa
+);
 
 module.exports = router;

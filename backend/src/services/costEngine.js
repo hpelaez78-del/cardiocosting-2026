@@ -1,8 +1,12 @@
 /**
  * Motor de cálculos financieros para Cardiocosting.
+ * Las fórmulas se cargan desde la configuración y tienen valores por defecto
+ * en formulaEngine para que el sistema siga funcionando si falta alguna.
  */
 
-const calcularCostoMinuto = (sueldoBase, provPct, horasMes) => {
+const { evaluarFormulaSegura } = require('./formulaEngine');
+
+const calcularCostoMinuto = (sueldoBase, provPct, horasMes, formulas = {}) => {
   const sueldo = Number(sueldoBase) || 0;
   const prov = Number(provPct) || 0;
   const horas = Number(horasMes) || 0;
@@ -11,18 +15,35 @@ const calcularCostoMinuto = (sueldoBase, provPct, horasMes) => {
     return 0;
   }
 
-  const sueldoTotal = sueldo * (1 + prov / 100);
-  const costoHora = sueldoTotal / horas;
-  return costoHora / 60;
+  return evaluarFormulaSegura(
+    'costo_minuto',
+    {
+      sueldo_base: sueldo,
+      provisiones_pct: prov,
+      horas_mes: horas,
+    },
+    formulas
+  );
 };
 
-const calcularCostoExamen = (examen, rolesMap, sede) => {
+const calcularCostoExamen = (examen, rolesMap, sede, formulas = {}) => {
   const minMedico = Number(examen.min_medico ?? examen.minutos_medico ?? 0) || 0;
   const minAsistencial = Number(examen.min_asis ?? examen.minutos_asistencial ?? 0) || 0;
-  const costoMedico = minMedico * (Number(rolesMap.medico) || 0);
-  const costoAsistencial = minAsistencial * (Number(rolesMap.asistencial) || 0);
+  const costoMedico = Number(rolesMap.medico) || 0;
+  const costoAsistencial = Number(rolesMap.asistencial) || 0;
   const costoPersonalExtra = Number(examen.costoPersonalExtra) || 0;
-  const costoPersonalTotal = costoMedico + costoAsistencial + costoPersonalExtra;
+
+  const costoPersonalTotal = evaluarFormulaSegura(
+    'costo_personal',
+    {
+      minutos_medico: minMedico,
+      minutos_asistencial: minAsistencial,
+      costo_minuto_medico: costoMedico,
+      costo_minuto_asistencial: costoAsistencial,
+      costo_minutos_roles: costoPersonalExtra,
+    },
+    formulas
+  );
 
   const gastosFijosSede =
     Number(sede.arriendo ?? sede.arriendo_mensual ?? 0) +
@@ -32,27 +53,86 @@ const calcularCostoExamen = (examen, rolesMap, sede) => {
     Number(sede.otrosCostosFijos ?? sede.otros_costos_fijos ?? 0);
 
   const volumen = Number(sede.volumen ?? sede.volumen_mensual_esperado ?? 1) || 1;
-  const costoFijoPorUnidad = volumen > 0 ? gastosFijosSede / volumen : 0;
+  const costoFijoPorUnidad = volumen > 0
+    ? evaluarFormulaSegura(
+        'costo_fijo_unitario',
+        {
+          costos_fijos: gastosFijosSede,
+          volumen,
+        },
+        formulas
+      )
+    : 0;
 
-  const costoInsumos = Number(examen.insumos ?? examen.costo_insumos_directos ?? 0);
+  let tieneDetalle = 0;
+  let insumosDetalle = 0;
+  let insumosDirectos = 0;
+  const tieneCamposInsumo =
+    examen.insumos_detalle !== undefined ||
+    examen.insumos_directos !== undefined ||
+    examen.tiene_detalle !== undefined;
+
+  if (tieneCamposInsumo) {
+    tieneDetalle = Number(examen.tiene_detalle) || 0;
+    insumosDetalle = Number(examen.insumos_detalle) || 0;
+    insumosDirectos = Number(examen.insumos_directos) || 0;
+  } else if (examen.insumos !== undefined) {
+    tieneDetalle = 1;
+    insumosDetalle = Number(examen.insumos) || 0;
+    insumosDirectos = Number(examen.costo_insumos_directos) || 0;
+  } else {
+    insumosDirectos = Number(examen.costo_insumos_directos) || 0;
+  }
+
+  const costoInsumos = evaluarFormulaSegura(
+    'costo_insumos',
+    {
+      tiene_detalle: tieneDetalle,
+      insumos_detalle: insumosDetalle,
+      insumos_directos: insumosDirectos,
+    },
+    formulas
+  );
+
   const costoDepreciacion = Number(examen.cips ?? examen.costo_depreciacion_equipos ?? 0);
 
-  const costoDirectoTotal =
-    costoPersonalTotal +
-    costoInsumos +
-    costoDepreciacion +
-    costoFijoPorUnidad;
+  const costoTotal = evaluarFormulaSegura(
+    'costo_total',
+    {
+      costo_personal: costoPersonalTotal,
+      costo_insumos: costoInsumos,
+      depreciacion: costoDepreciacion,
+      costo_fijo_unitario: costoFijoPorUnidad,
+    },
+    formulas
+  );
 
   const tarifa = Number(examen.tarifa_convenio ?? examen.tarifa_soat_referencia ?? 0) || 0;
-  const utilidad = tarifa - costoDirectoTotal;
-  const margenPct = tarifa > 0 ? (utilidad / tarifa) * 100 : null;
+  const utilidad = evaluarFormulaSegura(
+    'utilidad',
+    {
+      tarifa,
+      costo_total: costoTotal,
+    },
+    formulas
+  );
+  const margenPct = tarifa > 0
+    ? evaluarFormulaSegura(
+        'margen_pct',
+        {
+          utilidad,
+          tarifa,
+        },
+        formulas
+      )
+    : null;
 
   return {
     costoPersonal: costoPersonalTotal,
     costoPersonalExtra,
     costoInsumos,
     costoFijoProrrateado: costoFijoPorUnidad,
-    costoTotal: costoDirectoTotal,
+    costoTotal,
     utilidad,
     margenPct,
   };

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 
-export default function AyudaPantalla({ titulo = 'Ayuda de esta pantalla', children }) {
-  const [abierta, setAbierta] = useState(true);
+export default function AyudaPantalla({ titulo = 'Ayuda de esta pantalla', children, abiertaInicial = true }) {
+  const [abierta, setAbierta] = useState(abiertaInicial);
 
   return (
     <section className="mb-5 rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-sm text-slate-600">

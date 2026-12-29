@@ -39,6 +39,7 @@ const entidadDeRuta = (url) => {
 const idDeSolicitud = (req) => {
   const candidato =
     req.params?.id ??
+    req.params?.clave ??
     req.params?.sedeId ??
     req.params?.examenId ??
     req.params?.convenioId ??
@@ -125,6 +126,51 @@ const capturarAntes = async (req) => {
        FROM tarifas_convenios
        WHERE convenio_id = $1 AND examen_id = $2;`,
       [convenioId, examenId]
+    );
+    return result.rows[0] || null;
+  }
+
+  if (entidad === 'usuarios') {
+    const id = partes[3];
+    if (!id) return null;
+    const result = await pool.query(
+      `SELECT id, nombre, email, role_id, sede_id, activo
+       FROM usuarios
+       WHERE id = $1;`,
+      [id]
+    );
+    return result.rows[0] || null;
+  }
+
+  if (entidad === 'roles') {
+    const id = partes[3];
+    if (!id) return null;
+
+    const [rol, permisos] = await Promise.all([
+      pool.query('SELECT id, nombre, descripcion FROM roles WHERE id = $1;', [id]),
+      pool.query(
+        `SELECT permiso_clave
+         FROM rol_permisos
+         WHERE role_id = $1
+         ORDER BY permiso_clave;`,
+        [id]
+      ),
+    ]);
+
+    if (!rol.rows[0]) return null;
+
+    return {
+      ...rol.rows[0],
+      permisos: permisos.rows.map((fila) => fila.permiso_clave),
+    };
+  }
+
+  if (entidad === 'formulas') {
+    const clave = partes[3];
+    if (!clave) return null;
+    const result = await pool.query(
+      'SELECT clave, expresion, actualizado_por, updated_at FROM config_formulas WHERE clave = $1;',
+      [clave]
     );
     return result.rows[0] || null;
   }

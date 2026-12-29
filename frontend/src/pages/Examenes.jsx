@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
-import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 
 const formatCOP = (value) =>
@@ -33,8 +32,8 @@ export default function Examenes() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const { puede } = useAuth();
-  const esAdministrador = puede(ROLES.ADMINISTRADOR);
+  const { tienePermiso } = useAuth();
+  const esAdministrador = tienePermiso('examenes.editar');
 
   const cargarExamenes = async () => {
     setLoading(true);
@@ -52,8 +51,8 @@ export default function Examenes() {
 
   const cargarRolesPersonal = async () => {
     try {
-      const res = await api.get('/personal');
-      const items = Array.isArray(res?.data) ? res.data : [];
+      const res = await api.get('/referencias');
+      const items = Array.isArray(res?.data?.rolesPersonal) ? res.data.rolesPersonal : [];
       setRolesPersonal(
         items.filter((rol) => !['medico', 'asistencial'].includes(String(rol.id).toLowerCase()))
       );

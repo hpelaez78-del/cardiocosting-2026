@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Boxes, Package2, Pencil, Plus, Trash2, TrendingUp } from 'lucide-react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
-import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 
 const formatCOP = (value) =>
@@ -27,13 +26,13 @@ export default function Insumos() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const { puede } = useAuth();
-  const esAdministrador = puede(ROLES.ADMINISTRADOR);
+  const { tienePermiso } = useAuth();
+  const esAdministrador = tienePermiso('insumos.editar');
 
   const cargarExamenes = async () => {
     try {
-      const res = await api.get('/examenes');
-      const items = Array.isArray(res?.data) ? res.data : [];
+      const res = await api.get('/referencias');
+      const items = Array.isArray(res?.data?.examenes) ? res.data.examenes : [];
       setExamenes(items);
       if (items.length > 0 && !form.examen_id) {
         setForm((prev) => ({ ...prev, examen_id: items[0].id }));

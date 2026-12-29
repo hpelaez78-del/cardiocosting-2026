@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
-import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
@@ -29,14 +28,14 @@ export default function Simulador() {
   const [mensaje, setMensaje] = useState('');
   const [historial, setHistorial] = useState([]);
   const [errorHistorial, setErrorHistorial] = useState('');
-  const { puede } = useAuth();
-  const puedeGuardar = puede(ROLES.ADMINISTRADOR, ROLES.FINANZAS);
+  const { tienePermiso } = useAuth();
+  const puedeGuardar = tienePermiso('simulador.guardar');
 
   useEffect(() => {
     const cargarConvenios = async () => {
       try {
-        const res = await api.get('/convenios');
-        const items = Array.isArray(res?.data) ? res.data : [];
+        const res = await api.get('/referencias');
+        const items = Array.isArray(res?.data?.convenios) ? res.data.convenios : [];
         setConvenios(items);
 
         const generalConvenioId = items.find(
@@ -69,8 +68,10 @@ export default function Simulador() {
     };
 
     cargarConvenios();
-    cargarInsumos();
-  }, [setSelectedConvenioId]);
+    if (tienePermiso('insumos.ver')) {
+      cargarInsumos();
+    }
+  }, [setSelectedConvenioId, tienePermiso]);
 
   const fetchData = useCallback(async () => {
     if (!selectedSede) {

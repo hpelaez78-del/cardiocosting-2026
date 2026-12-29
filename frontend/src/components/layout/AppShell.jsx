@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import api from '../../api/axiosConfig';
 import CambiarPasswordModal from '../CambiarPasswordModal';
-import { ROLES } from '../../auth/roles';
 import { useAuth } from '../../context/AuthContext';
 import { useSedeContext } from '../../context/SedeContext';
 import {
@@ -17,6 +16,7 @@ import {
   LayoutDashboard,
   LogOut,
   Microscope,
+  Settings,
   Stethoscope,
   TrendingUp,
   Users,
@@ -32,24 +32,32 @@ const navGroups = [
   {
     label: 'Preparación · paso a paso',
     items: [
-      { to: '/sedes', label: 'Sedes', icon: Building2, step: 1 },
-      { to: '/personal', label: 'Personal', icon: Users, step: 2 },
-      { to: '/examenes', label: 'Exámenes', icon: Microscope, step: 3 },
-      { to: '/insumos', label: 'Insumos', icon: Boxes, step: 4 },
-      { to: '/convenios', label: 'Convenios', icon: Stethoscope, step: 5 },
-      { to: '/volumenes', label: 'Volúmenes', icon: BarChart3, step: 6 },
+      { to: '/sedes', label: 'Sedes', icon: Building2, step: 1, permiso: 'sedes.ver' },
+      { to: '/personal', label: 'Personal', icon: Users, step: 2, permiso: 'personal.ver' },
+      { to: '/examenes', label: 'Exámenes', icon: Microscope, step: 3, permiso: 'examenes.ver' },
+      { to: '/insumos', label: 'Insumos', icon: Boxes, step: 4, permiso: 'insumos.ver' },
+      { to: '/convenios', label: 'Convenios', icon: Stethoscope, step: 5, permiso: 'convenios.ver' },
+      { to: '/volumenes', label: 'Volúmenes', icon: BarChart3, step: 6, permiso: 'volumenes.ver' },
     ],
   },
   {
     label: 'Análisis y simulación',
     items: [
-      { to: '/evaluador', label: 'Evaluador', icon: Activity, step: 7 },
-      { to: '/simulador', label: 'Simulador', icon: TrendingUp, step: 8 },
+      { to: '/evaluador', label: 'Evaluador', icon: Activity, step: 7, permiso: 'evaluador.ver' },
+      { to: '/simulador', label: 'Simulador', icon: TrendingUp, step: 8, permiso: 'simulador.ver' },
     ],
   },
   {
     label: 'Administración',
-    items: [{ to: '/auditoria', label: 'Auditoría', icon: History, soloAdmin: true }],
+    items: [
+      {
+        to: '/configuracion',
+        label: 'Configuración',
+        icon: Settings,
+        permisos: ['usuarios.ver', 'roles.ver', 'formulas.ver'],
+      },
+      { to: '/auditoria', label: 'Auditoría', icon: History, permiso: 'auditoria.ver' },
+    ],
   },
 ];
 
@@ -64,6 +72,10 @@ const routeTitles = {
   '/volumenes': { title: 'Volúmenes', subtitle: 'Volumen mensual por sede y examen', step: 6 },
   '/simulador': { title: 'Simulador', subtitle: 'Escenarios y proyecciones', step: 8 },
   '/auditoria': { title: 'Auditoría', subtitle: 'Trazabilidad de cambios' },
+  '/configuracion': {
+    title: 'Configuración',
+    subtitle: 'Fórmulas de costos, usuarios, roles y permisos',
+  },
 };
 
 const clasesNav = ({ isActive }) =>
@@ -77,15 +89,24 @@ export default function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { sedes, setSedes, selectedSede, setSelectedSede } = useSedeContext();
-  const { usuario, limpiarSesion } = useAuth();
+  const { usuario, limpiarSesion, tienePermiso } = useAuth();
   const [mostrarCambioPassword, setMostrarCambioPassword] = useState(false);
   const current = routeTitles[location.pathname] || routeTitles['/'];
+  const puedeVerItem = (item) => {
+    if (item.permiso) {
+      return tienePermiso(item.permiso);
+    }
+
+    if (Array.isArray(item.permisos)) {
+      return item.permisos.some((permiso) => tienePermiso(permiso));
+    }
+
+    return true;
+  };
   const gruposVisibles = navGroups
     .map((grupo) => ({
       ...grupo,
-      items: grupo.items.filter(
-        (item) => !item.soloAdmin || usuario?.rol === ROLES.ADMINISTRADOR
-      ),
+      items: grupo.items.filter(puedeVerItem),
     }))
     .filter((grupo) => grupo.items.length > 0);
   const itemsMoviles = gruposVisibles.flatMap((grupo) => grupo.items);
@@ -93,27 +114,27 @@ export default function AppShell() {
   useEffect(() => {
     let activo = true;
 
-    const loadSedes = async () => {
+    const loadReferencias = async () => {
       try {
-        const res = await api.get('/sedes');
+        const res = await api.get('/referencias');
         if (!activo) {
           return;
         }
 
-        const list = Array.isArray(res?.data) ? res.data : [];
+        const list = Array.isArray(res?.data?.sedes) ? res.data.sedes : [];
         setSedes(list);
-
-        if (list.length > 0) {
-          setSelectedSede((actual) =>
-            actual && list.some((sede) => sede.id === actual) ? actual : list[0].id
-          );
-        }
+        setSelectedSede((actual) => {
+          if (actual && list.some((sede) => sede.id === actual)) {
+            return actual;
+          }
+          return list[0]?.id || '';
+        });
       } catch (error) {
-        console.error('Error cargando sedes en shell:', error);
+        console.error('Error cargando referencias en shell:', error);
       }
     };
 
-    loadSedes();
+    loadReferencias();
 
     return () => {
       activo = false;

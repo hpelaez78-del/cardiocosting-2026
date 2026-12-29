@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
+const { ROL_SUPERUSUARIO, obtenerPermisosRol } = require('../services/permisosService');
 
 /**
  * Verifica el JWT y carga el usuario actual desde la base de datos.
@@ -28,7 +29,7 @@ const verificarToken = async (req, res, next) => {
     }
 
     const result = await pool.query(
-      `SELECT u.id, u.nombre, u.email, u.activo, u.sede_id, r.nombre AS rol
+      `SELECT u.id, u.nombre, u.email, u.activo, u.sede_id, u.role_id, r.nombre AS rol
        FROM usuarios u
        LEFT JOIN roles r ON r.id = u.role_id
        WHERE u.id = $1;`,
@@ -41,12 +42,16 @@ const verificarToken = async (req, res, next) => {
       return res.status(401).json({ error: 'Sesión inválida o expirada' });
     }
 
+    const permisos = await obtenerPermisosRol(usuario.role_id, usuario.rol);
+
     req.usuario = {
       id: usuario.id,
       nombre: usuario.nombre,
       email: usuario.email,
       rol: usuario.rol,
+      roleId: usuario.role_id,
       sedeId: usuario.sede_id,
+      permisos,
     };
 
     return next();
@@ -59,6 +64,39 @@ const verificarToken = async (req, res, next) => {
   }
 };
 
+const tienePermiso = (usuario, permiso) => {
+  if (!usuario) return false;
+  if (String(usuario.rol || '').toUpperCase() === ROL_SUPERUSUARIO) return true;
+  return Array.isArray(usuario.permisos) && usuario.permisos.includes(permiso);
+};
+
+const verificarPermiso = (permiso) => (req, res, next) => {
+  if (!req.usuario) {
+    return res.status(401).json({ error: 'Sesión no válida' });
+  }
+
+  if (!tienePermiso(req.usuario, permiso)) {
+    return res.status(403).json({ error: 'No tienes permisos para realizar esta operación' });
+  }
+
+  return next();
+};
+
+const verificarAlgunPermiso = (permisosPermitidos) => (req, res, next) => {
+  if (!req.usuario) {
+    return res.status(401).json({ error: 'Sesión no válida' });
+  }
+
+  if (
+    String(req.usuario.rol || '').toUpperCase() !== ROL_SUPERUSUARIO &&
+    !(Array.isArray(req.usuario.permisos) && permisosPermitidos.some((permiso) => req.usuario.permisos.includes(permiso)))
+  ) {
+    return res.status(403).json({ error: 'No tienes permisos para realizar esta operación' });
+  }
+
+  return next();
+};
+
 const verificarRol = (rolesPermitidos) => (req, res, next) => {
   if (!req.usuario || !req.usuario.rol || !rolesPermitidos.includes(req.usuario.rol)) {
     return res.status(403).json({ error: 'No tienes permisos para realizar esta operación' });
@@ -67,4 +105,9 @@ const verificarRol = (rolesPermitidos) => (req, res, next) => {
   return next();
 };
 
-module.exports = { verificarToken, verificarRol };
+module.exports = {
+  verificarToken,
+  verificarPermiso,
+  verificarAlgunPermiso,
+  verificarRol,
+};

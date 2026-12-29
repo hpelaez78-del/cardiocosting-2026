@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
-import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 
 const ENTIDADES = [
@@ -36,8 +35,8 @@ export default function Auditoria() {
   const [entidad, setEntidad] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const { puede } = useAuth();
-  const esAdministrador = puede(ROLES.ADMINISTRADOR);
+  const { tienePermiso } = useAuth();
+  const esAdministrador = tienePermiso('auditoria.ver');
 
   const cargar = async () => {
     if (!esAdministrador) {
@@ -66,7 +65,7 @@ export default function Auditoria() {
   if (!esAdministrador) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">
-        Solo los administradores pueden consultar la auditoría.
+        Solo los roles con permiso de auditoría pueden consultar estos registros.
       </div>
     );
   }

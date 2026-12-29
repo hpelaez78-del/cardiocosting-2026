@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
-import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 
 const nuevoRolVacio = () => ({
@@ -19,8 +18,8 @@ export default function Personal() {
   const [savingId, setSavingId] = useState(null);
   const [newRol, setNewRol] = useState(nuevoRolVacio);
   const [creating, setCreating] = useState(false);
-  const { puede } = useAuth();
-  const esAdministrador = puede(ROLES.ADMINISTRADOR);
+  const { tienePermiso } = useAuth();
+  const esAdministrador = tienePermiso('personal.editar');
 
   const fetchPersonal = async () => {
     setLoading(true);
@@ -104,7 +103,7 @@ export default function Personal() {
           <li><strong>Horas/mes:</strong> horas laborales efectivas al mes; se usan para calcular el costo por minuto.</li>
         </ul>
         <p>
-          Fórmula: costo por minuto = sueldo base × (1 + provisiones / 100) ÷ horas/mes ÷ 60. Los roles <strong>medico</strong> y <strong>asistencial</strong> usan los minutos base de cada examen; los roles adicionales se usan cuando les asignas minutos en Exámenes.
+          La fórmula por defecto del costo por minuto es: sueldo base × (1 + provisiones / 100) ÷ horas/mes ÷ 60; puedes cambiarla en Configuración → Fórmulas de costos. Los roles <strong>medico</strong> y <strong>asistencial</strong> usan los minutos base de cada examen; los roles adicionales se usan cuando les asignas minutos en Exámenes.
         </p>
         <p>
           Para actualizar un rol existente, edita su fila y pulsa <strong>Guardar</strong>.

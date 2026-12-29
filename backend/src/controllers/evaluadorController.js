@@ -13,6 +13,7 @@ const {
   obtenerMapaMinutosRoles,
   calcularCostoPersonalExtra,
 } = require('../services/rolesExtraService');
+const { obtenerFormulas } = require('../services/formulaService');
 const { responderError } = require('../utils/httpErrors');
 
 const evaluarSede = async (req, res) => {
@@ -44,6 +45,7 @@ const evaluarSede = async (req, res) => {
     }
 
     const sede = sedeRes.rows[0];
+    const formulas = await obtenerFormulas();
     const convenio = await resolverConvenio(convenioParam);
     const tarifaConvenioMap = await obtenerMapaTarifas(pool, convenio?.id ?? null);
 
@@ -63,7 +65,8 @@ const evaluarSede = async (req, res) => {
       rolesMap[claveRol] = calcularCostoMinuto(
         Number(rol.sueldo_base) || 0,
         Number(rol.prov_pct) || 0,
-        Number(rol.horas_mes) || 0
+        Number(rol.horas_mes) || 0,
+        formulas
       );
     });
 
@@ -76,6 +79,9 @@ const evaluarSede = async (req, res) => {
         e.nombre,
         e.minutos_medico AS min_medico,
         e.minutos_asistencial AS min_asis,
+        i.costo_insumos_detalle AS insumos_detalle,
+        e.costo_insumos_directos AS insumos_directos,
+        CASE WHEN i.examen_id IS NULL THEN 0 ELSE 1 END AS tiene_detalle,
         COALESCE(i.costo_insumos_detalle, e.costo_insumos_directos, 0) AS insumos,
         e.costo_depreciacion_equipos AS cips,
         e.tarifa_soat_referencia AS tarifa_convenio,
@@ -117,7 +123,8 @@ const evaluarSede = async (req, res) => {
       const calculo = calcularCostoExamen(
         { ...examen, costoPersonalExtra, tarifa_convenio: tarifaConvenio },
         rolesMap,
-        sede
+        sede,
+        formulas
       );
 
       return {

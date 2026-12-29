@@ -119,7 +119,9 @@ Configuración de Render:
 - No definas `HOST=127.0.0.1`. Si `HOST` no está definido, el servidor usa `0.0.0.0`.
 - El backend expone `GET /health` y aplica migraciones pendientes al iniciar.
 
-En Vercel, la variable `VITE_API_URL` debe apuntar a la URL pública de Render, terminando en `/api/v1`.
+En Vercel, la variable `VITE_API_URL` debe apuntar a la URL pública de Render, terminando en `/api/v1`. Configúrala también en **Preview** si usas despliegues de vista previa.
+
+El frontend es una SPA. El repositorio incluye rewrites de Vercel (`frontend/vercel.json` y `vercel.json`) para que rutas como `/login` funcionen al abrirlas o recargarlas directamente; si Vercel usa Root Directory `frontend` aplica el primero, y si usa la raíz del repositorio aplica el segundo.
 
 Limitación del plan gratuito de Render: el backend se duerme tras 15 minutos sin tráfico y tarda alrededor de un minuto en despertar; la base en Neon no se elimina a los 30 días. Para un sistema de clínica, configura respaldos periódicos.
 

@@ -108,11 +108,11 @@ export default function Convenios() {
   return (
     <div className="max-w-6xl">
       <div className="mb-6">
-        <p className="text-sm uppercase tracking-[0.2em] text-amber-400">Convenios</p>
+        <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Convenios</p>
         <h1 className="text-3xl font-bold text-slate-900">Matriz de Tarifas</h1>
       </div>
 
-      {error && <div className="mb-4 rounded border border-rose-900 bg-rose-950/40 p-3 text-sm text-rose-200">{error}</div>}
+      {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 
       {!puedeEditar && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
@@ -123,7 +123,7 @@ export default function Convenios() {
       {puedeEditar && (
         <form onSubmit={handleCreate} className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:flex-row md:items-center">
           <input value={newConvenio.nombre_eps} onChange={(event) => setNewConvenio({ nombre_eps: event.target.value })} placeholder="Nombre del convenio" aria-label="Nombre del convenio" className="flex-1 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
-          <button type="submit" disabled={creating} className="rounded bg-amber-500 px-4 py-2 font-medium text-slate-950 disabled:opacity-60">
+          <button type="submit" disabled={creating} className="rounded bg-lime-600 px-4 py-2 font-medium text-white disabled:opacity-60">
             {creating ? 'Creando...' : 'Adicionar convenio'}
           </button>
         </form>
@@ -131,16 +131,16 @@ export default function Convenios() {
 
       <div className="mb-5 flex items-center gap-3">
         <label className="text-sm font-medium text-slate-700" htmlFor="convenio-select">Convenio</label>
-        <select id="convenio-select" value={selectedConvenioId} onChange={(event) => setSelectedConvenioId(event.target.value)} className="rounded border border-slate-600 bg-slate-800 p-2 text-white">
+        <select id="convenio-select" value={selectedConvenioId} onChange={(event) => setSelectedConvenioId(event.target.value)} className="rounded border border-slate-200 bg-white p-2 text-slate-800 shadow-sm">
           {convenios.map((item) => (
             <option key={item.id} value={item.id}>{item.nombre_eps}</option>
           ))}
         </select>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
-        <table className="min-w-full text-left text-sm">
-          <thead className="bg-slate-900 text-slate-300">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="min-w-full text-left text-sm text-slate-700">
+          <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
             <tr>
               <th className="p-3">Examen</th>
               <th className="p-3">Código</th>
@@ -150,21 +150,21 @@ export default function Convenios() {
           </thead>
           <tbody>
             {tarifas.map((item, index) => (
-              <tr key={item.id ?? `${item.examen_id}-${index}`} className="border-t border-slate-700">
-                <td className="p-3 text-white">{item.examen}</td>
-                <td className="p-3 text-slate-300">{item.codigo_cups || '-'}</td>
+              <tr key={item.id ?? `${item.examen_id}-${index}`} className="border-t border-slate-200">
+                <td className="p-3 text-slate-900">{item.examen}</td>
+                <td className="p-3 text-slate-500">{item.codigo_cups || '-'}</td>
                 <td className="p-3">
                   <input
                     aria-label={`Tarifa de ${item.examen}`}
                     disabled={!puedeEditar}
                     value={item.tarifa_acordada ?? 0}
                     onChange={(event) => handleTarifaChange(index, event.target.value)}
-                    className="w-40 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-70"
+                    className="w-40 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
                   />
                 </td>
                 {puedeEditar && (
                   <td className="p-3">
-                    <button disabled={saving} onClick={() => handleSave(item)} className="rounded bg-amber-500 px-3 py-2 font-medium text-slate-950 disabled:opacity-60">
+                    <button disabled={saving} onClick={() => handleSave(item)} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-60">
                       {saving ? 'Guardando...' : 'Guardar'}
                     </button>
                   </td>

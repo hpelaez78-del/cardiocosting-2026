@@ -1,8 +1,188 @@
 @import "tailwindcss";
 
+@theme {
+  /* Neutros tomados del sitio: fondo #f4f5f9, texto #6d706d, oscuro #1a1c16 */
+  --color-slate-50: #f4f5f9;
+  --color-slate-100: #e9ecf2;
+  --color-slate-200: #d8dde7;
+  --color-slate-300: #b9c0cc;
+  --color-slate-400: #9299a6;
+  --color-slate-500: #6d706d;
+  --color-slate-600: #555a54;
+  --color-slate-700: #3e4238;
+  --color-slate-800: #2a2e25;
+  --color-slate-900: #1a1c16;
+  --color-slate-950: #0e100b;
+
+  --color-gray-50: #f4f5f9;
+  --color-gray-100: #e9ecf2;
+  --color-gray-200: #d8dde7;
+  --color-gray-300: #b9c0cc;
+  --color-gray-400: #9299a6;
+  --color-gray-500: #6d706d;
+  --color-gray-600: #555a54;
+  --color-gray-700: #3e4238;
+  --color-gray-800: #2a2e25;
+  --color-gray-900: #1a1c16;
+  --color-gray-950: #0e100b;
+
+  /* Verde principal #80ba14; los usos de cyan/lime pasan a este verde de marca */
+  --color-lime-50: #f4f9e7;
+  --color-lime-100: #e7f3ce;
+  --color-lime-200: #d0e7a3;
+  --color-lime-300: #b6d975;
+  --color-lime-400: #9acb45;
+  --color-lime-500: #80ba14;
+  --color-lime-600: #567f11;
+  --color-lime-700: #43620e;
+  --color-lime-800: #344a0b;
+  --color-lime-900: #283908;
+  --color-lime-950: #162104;
+
+  --color-cyan-50: #f4f9e7;
+  --color-cyan-100: #e7f3ce;
+  --color-cyan-200: #d0e7a3;
+  --color-cyan-300: #b6d975;
+  --color-cyan-400: #9acb45;
+  --color-cyan-500: #80ba14;
+  --color-cyan-600: #567f11;
+  --color-cyan-700: #43620e;
+  --color-cyan-800: #344a0b;
+  --color-cyan-900: #283908;
+  --color-cyan-950: #162104;
+
+  /* Verde del sitio #4a6b45 para éxitos y mensajes positivos */
+  --color-emerald-50: #f1f6f0;
+  --color-emerald-100: #dfecdd;
+  --color-emerald-200: #c0d9bc;
+  --color-emerald-300: #9bc095;
+  --color-emerald-400: #75a36e;
+  --color-emerald-500: #4a6b45;
+  --color-emerald-600: #3d5839;
+  --color-emerald-700: #31462e;
+  --color-emerald-800: #273824;
+  --color-emerald-900: #1f2c1c;
+  --color-emerald-950: #10170f;
+
+  --color-green-50: #f1f6f0;
+  --color-green-100: #dfecdd;
+  --color-green-200: #c0d9bc;
+  --color-green-300: #9bc095;
+  --color-green-400: #75a36e;
+  --color-green-500: #4a6b45;
+  --color-green-600: #3d5839;
+  --color-green-700: #31462e;
+  --color-green-800: #273824;
+  --color-green-900: #1f2c1c;
+  --color-green-950: #10170f;
+
+  /* Cian secundario #10b0cc; sky/teal/indigo/violet se usan como acento */
+  --color-sky-50: #e9f9fc;
+  --color-sky-100: #cdf1f8;
+  --color-sky-200: #9ce3f1;
+  --color-sky-300: #63d0e6;
+  --color-sky-400: #30bed9;
+  --color-sky-500: #10b0cc;
+  --color-sky-600: #0c8fa9;
+  --color-sky-700: #0a6f84;
+  --color-sky-800: #0b596b;
+  --color-sky-900: #0c4856;
+  --color-sky-950: #062c36;
+
+  --color-teal-50: #e9f9fc;
+  --color-teal-100: #cdf1f8;
+  --color-teal-200: #9ce3f1;
+  --color-teal-300: #63d0e6;
+  --color-teal-400: #30bed9;
+  --color-teal-500: #10b0cc;
+  --color-teal-600: #0c8fa9;
+  --color-teal-700: #0a6f84;
+  --color-teal-800: #0b596b;
+  --color-teal-900: #0c4856;
+  --color-teal-950: #062c36;
+
+  --color-indigo-50: #e9f9fc;
+  --color-indigo-100: #cdf1f8;
+  --color-indigo-200: #9ce3f1;
+  --color-indigo-300: #63d0e6;
+  --color-indigo-400: #30bed9;
+  --color-indigo-500: #10b0cc;
+  --color-indigo-600: #0c8fa9;
+  --color-indigo-700: #0a6f84;
+  --color-indigo-800: #0b596b;
+  --color-indigo-900: #0c4856;
+  --color-indigo-950: #062c36;
+
+  --color-violet-50: #e9f9fc;
+  --color-violet-100: #cdf1f8;
+  --color-violet-200: #9ce3f1;
+  --color-violet-300: #63d0e6;
+  --color-violet-400: #30bed9;
+  --color-violet-500: #10b0cc;
+  --color-violet-600: #0c8fa9;
+  --color-violet-700: #0a6f84;
+  --color-violet-800: #0b596b;
+  --color-violet-900: #0c4856;
+  --color-violet-950: #062c36;
+
+  /* Rojo de error del sitio #db1f1f */
+  --color-rose-50: #fdeeee;
+  --color-rose-100: #fbd5d5;
+  --color-rose-200: #f6a9a9;
+  --color-rose-300: #ef7b7b;
+  --color-rose-400: #e55050;
+  --color-rose-500: #db1f1f;
+  --color-rose-600: #bd1717;
+  --color-rose-700: #981212;
+  --color-rose-800: #741010;
+  --color-rose-900: #500a0a;
+  --color-rose-950: #2c0505;
+
+  --color-red-50: #fdeeee;
+  --color-red-100: #fbd5d5;
+  --color-red-200: #f6a9a9;
+  --color-red-300: #ef7b7b;
+  --color-red-400: #e55050;
+  --color-red-500: #db1f1f;
+  --color-red-600: #bd1717;
+  --color-red-700: #981212;
+  --color-red-800: #741010;
+  --color-red-900: #500a0a;
+  --color-red-950: #2c0505;
+
+  /* Dorado de advertencia tomado del sitio */
+  --color-amber-50: #fff8e6;
+  --color-amber-100: #ffefc2;
+  --color-amber-200: #ffe08a;
+  --color-amber-300: #ffd14d;
+  --color-amber-400: #ffc11f;
+  --color-amber-500: #ffae00;
+  --color-amber-600: #d98c00;
+  --color-amber-700: #a86b00;
+  --color-amber-800: #7a4e00;
+  --color-amber-900: #543500;
+  --color-amber-950: #2e1d00;
+
+  --font-sans: 'Roboto', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Poppins', 'Roboto', ui-sans-serif, system-ui, sans-serif;
+}
+
 @layer base {
+  html {
+    color-scheme: light;
+  }
+
   body {
-    @apply bg-slate-900 text-slate-100 antialiased min-h-screen;
-    font-family: 'Inter', system-ui, sans-serif;
+    @apply bg-slate-50 text-slate-700 antialiased min-h-screen;
+    font-family: 'Roboto', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: 'Poppins', 'Roboto', ui-sans-serif, system-ui, sans-serif;
   }
 }

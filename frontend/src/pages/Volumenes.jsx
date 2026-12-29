@@ -86,7 +86,7 @@ export default function Volumenes() {
     <div className="max-w-7xl">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-indigo-600">Planeación</p>
+          <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Planeación</p>
           <h1 className="text-2xl font-bold text-slate-900">Volumen mensual por sede y examen</h1>
         </div>
 
@@ -169,7 +169,7 @@ export default function Volumenes() {
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
+            className="rounded-xl bg-lime-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-600 disabled:opacity-60"
           >
             {saving ? 'Guardando...' : 'Guardar volúmenes'}
           </button>

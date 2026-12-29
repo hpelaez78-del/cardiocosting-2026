@@ -92,11 +92,11 @@ export default function Personal() {
   return (
     <div className="max-w-6xl">
       <div className="mb-6">
-        <p className="text-sm uppercase tracking-[0.2em] text-sky-400">Nómina</p>
+        <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Nómina</p>
         <h1 className="text-3xl font-bold text-slate-900">Personal y Costos por Rol</h1>
       </div>
 
-      {error && <div className="mb-4 rounded border border-rose-900 bg-rose-950/40 p-3 text-sm text-rose-200">{error}</div>}
+      {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 
       {!esAdministrador && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
@@ -115,15 +115,15 @@ export default function Personal() {
           <input type="number" min="0" value={newRol.sueldo_base} onChange={(event) => setNewRol({ ...newRol, sueldo_base: event.target.value })} placeholder="Sueldo base" aria-label="Sueldo base" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <input type="number" min="0" max="100" value={newRol.prov_pct} onChange={(event) => setNewRol({ ...newRol, prov_pct: event.target.value })} placeholder="% provisiones" aria-label="Porcentaje de provisiones" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <input type="number" min="1" max="744" step="1" value={newRol.horas_mes} onChange={(event) => setNewRol({ ...newRol, horas_mes: event.target.value })} placeholder="Horas/mes" aria-label="Horas mensuales" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <button type="submit" disabled={creating} className="rounded bg-sky-600 px-3 py-2 font-medium text-white disabled:opacity-60">
+          <button type="submit" disabled={creating} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-60">
             {creating ? 'Creando...' : 'Adicionar rol'}
           </button>
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
-        <table className="min-w-full text-left text-sm">
-          <thead className="bg-slate-900 text-slate-300">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="min-w-full text-left text-sm text-slate-700">
+          <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
             <tr>
               <th className="p-3">Rol</th>
               <th className="p-3">Sueldo base</th>
@@ -134,18 +134,18 @@ export default function Personal() {
           </thead>
           <tbody>
             {personal.map((rol) => (
-              <tr key={rol.id} className="border-t border-slate-700">
-                <td className="p-3 font-semibold text-white">{rol.cargo || rol.nombre}</td>
-                <td className="p-3"><input aria-label={`Sueldo de ${rol.cargo || rol.id}`} disabled={!esAdministrador} value={rol.sueldo_base ?? 0} onChange={(event) => updateField(rol.id, 'sueldo_base', event.target.value)} className="w-36 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3"><input aria-label={`Provisiones de ${rol.cargo || rol.id}`} disabled={!esAdministrador} value={rol.prov_pct ?? 0} onChange={(event) => updateField(rol.id, 'prov_pct', event.target.value)} className="w-24 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3"><input aria-label={`Horas mensuales de ${rol.cargo || rol.id}`} disabled={!esAdministrador} value={rol.horas_mes ?? 1} onChange={(event) => updateField(rol.id, 'horas_mes', event.target.value)} className="w-24 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60" /></td>
+              <tr key={rol.id} className="border-t border-slate-200">
+                <td className="p-3 font-semibold text-slate-900">{rol.cargo || rol.nombre}</td>
+                <td className="p-3"><input aria-label={`Sueldo de ${rol.cargo || rol.id}`} disabled={!esAdministrador} value={rol.sueldo_base ?? 0} onChange={(event) => updateField(rol.id, 'sueldo_base', event.target.value)} className="w-36 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3"><input aria-label={`Provisiones de ${rol.cargo || rol.id}`} disabled={!esAdministrador} value={rol.prov_pct ?? 0} onChange={(event) => updateField(rol.id, 'prov_pct', event.target.value)} className="w-24 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3"><input aria-label={`Horas mensuales de ${rol.cargo || rol.id}`} disabled={!esAdministrador} value={rol.horas_mes ?? 1} onChange={(event) => updateField(rol.id, 'horas_mes', event.target.value)} className="w-24 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
                 <td className="p-3">
                   {esAdministrador ? (
-                    <button onClick={() => handleSave(rol)} disabled={savingId === rol.id} className="rounded bg-sky-600 px-3 py-2 font-medium text-white disabled:opacity-50">
+                    <button onClick={() => handleSave(rol)} disabled={savingId === rol.id} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-50">
                       {savingId === rol.id ? 'Guardando...' : 'Guardar'}
                     </button>
                   ) : (
-                    <span className="text-xs text-slate-400">Solo lectura</span>
+                    <span className="text-xs text-slate-500">Solo lectura</span>
                   )}
                 </td>
               </tr>

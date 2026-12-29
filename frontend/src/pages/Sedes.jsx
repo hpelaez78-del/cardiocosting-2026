@@ -109,7 +109,7 @@ export default function Sedes() {
     <div className="max-w-7xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-lime-400">Configuración</p>
+          <p className="text-sm uppercase tracking-[0.2em] text-lime-700">Configuración</p>
           <h1 className="text-3xl font-bold text-slate-900">Sedes y Costos Fijos</h1>
         </div>
         <Link to="/volumenes" className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-slate-300">
@@ -117,7 +117,7 @@ export default function Sedes() {
         </Link>
       </div>
 
-      {error && <div className="mb-4 rounded border border-rose-900 bg-rose-950/40 p-3 text-sm text-rose-200">{error}</div>}
+      {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 
       {!esAdministrador && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
@@ -141,9 +141,9 @@ export default function Sedes() {
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
-        <table className="min-w-full text-left text-sm">
-          <thead className="bg-slate-900 text-slate-300">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="min-w-full text-left text-sm text-slate-700">
+          <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
             <tr>
               <th className="p-3">Sede</th>
               <th className="p-3">Arriendo</th>
@@ -156,20 +156,20 @@ export default function Sedes() {
           </thead>
           <tbody>
             {sedes.map((sede) => (
-              <tr key={sede.id} className="border-t border-slate-700">
-                <td className="p-3 font-semibold text-white">{sede.nombre}</td>
-                <td className="p-3"><input aria-label={`Arriendo de ${sede.nombre}`} disabled={!esAdministrador} value={sede.arriendo ?? 0} onChange={(event) => updateField(sede.id, 'arriendo', event.target.value)} className="w-32 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3"><input aria-label={`Servicios de ${sede.nombre}`} disabled={!esAdministrador} value={sede.servicios ?? 0} onChange={(event) => updateField(sede.id, 'servicios', event.target.value)} className="w-32 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3"><input aria-label={`Admin de ${sede.nombre}`} disabled={!esAdministrador} value={sede.admin ?? 0} onChange={(event) => updateField(sede.id, 'admin', event.target.value)} className="w-32 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3"><input aria-label={`Mantenimiento de ${sede.nombre}`} disabled={!esAdministrador} value={sede.mtto ?? 0} onChange={(event) => updateField(sede.id, 'mtto', event.target.value)} className="w-32 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3 text-slate-200">{Number(sede.volumen || 0).toLocaleString('es-CO')}</td>
+              <tr key={sede.id} className="border-t border-slate-200">
+                <td className="p-3 font-semibold text-slate-900">{sede.nombre}</td>
+                <td className="p-3"><input aria-label={`Arriendo de ${sede.nombre}`} disabled={!esAdministrador} value={sede.arriendo ?? 0} onChange={(event) => updateField(sede.id, 'arriendo', event.target.value)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3"><input aria-label={`Servicios de ${sede.nombre}`} disabled={!esAdministrador} value={sede.servicios ?? 0} onChange={(event) => updateField(sede.id, 'servicios', event.target.value)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3"><input aria-label={`Admin de ${sede.nombre}`} disabled={!esAdministrador} value={sede.admin ?? 0} onChange={(event) => updateField(sede.id, 'admin', event.target.value)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3"><input aria-label={`Mantenimiento de ${sede.nombre}`} disabled={!esAdministrador} value={sede.mtto ?? 0} onChange={(event) => updateField(sede.id, 'mtto', event.target.value)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3 text-slate-700">{Number(sede.volumen || 0).toLocaleString('es-CO')}</td>
                 <td className="p-3">
                   {esAdministrador ? (
                     <button onClick={() => handleSave(sede)} disabled={savingId === sede.id} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-50">
                       {savingId === sede.id ? 'Guardando...' : 'Guardar'}
                     </button>
                   ) : (
-                    <span className="text-xs text-slate-400">Solo lectura</span>
+                    <span className="text-xs text-slate-500">Solo lectura</span>
                   )}
                 </td>
               </tr>

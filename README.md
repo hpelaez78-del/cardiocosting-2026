@@ -141,6 +141,16 @@ Los permisos se validan en el backend en cada ruta; la interfaz oculta o deshabi
 - **Edición de exámenes:** cambiar la tarifa SOAT de referencia o el volumen global de un examen no sobrescribe automáticamente las tarifas ya configuradas en los convenios ni los volúmenes explícitos por sede.
 - **Margen %:** se muestra «—» cuando la tarifa es 0, porque no está definido como porcentaje de una tarifa inexistente.
 
+## Identidad visual
+
+La interfaz usa la identidad de [cardiosigloxxi.com](https://cardiosigloxxi.com/):
+
+- Verde principal: `#80BA14`.
+- Cian secundario: `#10B0CC`.
+- Neutros: texto `#6D706D`, oscuro `#1A1C16`, fondo claro `#F4F5F9`.
+- Tipografías: **Poppins** para títulos y **Roboto** para texto, autoalojadas en `frontend/public/fonts` (SIL Open Font License).
+- Logo y favicon tomados del sitio.
+
 ## Seguridad
 
 - No hay credenciales por defecto en el código, la interfaz ni los seeds.

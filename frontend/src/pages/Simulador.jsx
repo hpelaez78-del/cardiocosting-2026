@@ -224,34 +224,34 @@ export default function Simulador() {
     <div className="max-w-7xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm uppercase tracking-[0.2em] text-rose-400">Simulación</p>
+          <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Simulación</p>
           <h1 className="text-3xl font-bold text-slate-900">Proyección de Escenarios</h1>
         </div>
-        <div className="rounded-xl border border-lime-700 bg-lime-950/30 px-4 py-3 text-right text-lime-200">
-          <div className="text-xs uppercase tracking-[0.2em] text-lime-300">Balance proyectado</div>
+        <div className={`rounded-xl border px-4 py-3 text-right shadow-sm ${totalBalance >= 0 ? 'border-lime-200 bg-lime-50 text-lime-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>
+          <div className={`text-xs uppercase tracking-[0.2em] ${totalBalance >= 0 ? 'text-lime-700' : 'text-rose-700'}`}>Balance proyectado</div>
           <div className="text-2xl font-bold">{formatCOP(totalBalance)}</div>
         </div>
       </div>
 
-      {error && <div className="mb-4 rounded border border-rose-900 bg-rose-950/40 p-3 text-sm text-rose-200">{error}</div>}
+      {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
       {mensaje && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{mensaje}</div>}
 
-      <div className="mb-6 grid gap-4 rounded-2xl border border-slate-700 bg-slate-800 p-4 md:grid-cols-4">
+      <div className="mb-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-4">
         <div>
-          <label className="mb-2 block text-sm text-slate-300" htmlFor="simulador-sede">Sede</label>
-          <select id="simulador-sede" value={selectedSede} onChange={(event) => setSelectedSede(event.target.value)} className="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white">
+          <label className="mb-2 block text-sm text-slate-600" htmlFor="simulador-sede">Sede</label>
+          <select id="simulador-sede" value={selectedSede} onChange={(event) => setSelectedSede(event.target.value)} className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800">
             {sedes.map((sede) => (
               <option key={sede.id} value={sede.id}>{sede.nombre}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="mb-2 block text-sm text-slate-300" htmlFor="simulador-convenio">Convenio</label>
+          <label className="mb-2 block text-sm text-slate-600" htmlFor="simulador-convenio">Convenio</label>
           <select
             id="simulador-convenio"
             value={selectedConvenioId}
             onChange={(event) => setSelectedConvenioId(event.target.value)}
-            className="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white"
+            className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
           >
             {convenios.length === 0 ? <option value="">Cargando...</option> : null}
             {convenios.map((convenio) => (
@@ -260,12 +260,12 @@ export default function Simulador() {
           </select>
         </div>
         <div>
-          <label className="mb-2 block text-sm text-slate-300" htmlFor="simulador-incremento">Incremento tarifario %</label>
-          <input id="simulador-incremento" type="number" value={incremento} onChange={(event) => setIncremento(Number(event.target.value) || 0)} className="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white" />
+          <label className="mb-2 block text-sm text-slate-600" htmlFor="simulador-incremento">Incremento tarifario %</label>
+          <input id="simulador-incremento" type="number" value={incremento} onChange={(event) => setIncremento(Number(event.target.value) || 0)} className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
         </div>
         <div>
-          <label className="mb-2 block text-sm text-slate-300" htmlFor="simulador-volumen">Variación de volumen %</label>
-          <input id="simulador-volumen" type="number" value={volumen} onChange={(event) => setVolumen(Number(event.target.value) || 0)} className="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white" />
+          <label className="mb-2 block text-sm text-slate-600" htmlFor="simulador-volumen">Variación de volumen %</label>
+          <input id="simulador-volumen" type="number" value={volumen} onChange={(event) => setVolumen(Number(event.target.value) || 0)} className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
         </div>
       </div>
 
@@ -284,7 +284,7 @@ export default function Simulador() {
               value={nombreEscenario}
               onChange={(event) => setNombreEscenario(event.target.value)}
               placeholder="Ej. Incremento tarifario 2027"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
             />
           </div>
           <button
@@ -298,9 +298,9 @@ export default function Simulador() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
-        <table className="min-w-full text-left text-sm">
-          <thead className="bg-slate-900 text-slate-300">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="min-w-full text-left text-sm text-slate-700">
+          <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
             <tr>
               <th className="p-3">Examen</th>
               <th className="p-3">Tarifa base</th>
@@ -317,43 +317,43 @@ export default function Simulador() {
 
               return (
                 <Fragment key={item.examenId}>
-                  <tr className="border-t border-slate-700">
-                    <td className="p-3 text-white">
+                  <tr className="border-t border-slate-200">
+                    <td className="p-3 text-slate-900">
                       <div className="flex items-center gap-2">
                         <span>{item.nombre}</span>
                         {detalleInsumos.length > 0 && (
                           <button
                             type="button"
                             onClick={() => toggleExamen(item.examenId)}
-                            className="rounded-full border border-slate-600 bg-slate-700 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-200 transition hover:border-slate-500 hover:bg-slate-600"
+                            className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-600 transition hover:border-slate-300 hover:bg-slate-200"
                           >
                             {expandedExamenes[item.examenId] ? 'Ocultar' : 'Insumos'}
                           </button>
                         )}
                       </div>
                     </td>
-                    <td className="p-3 text-slate-300">{formatCOP(item.tarifaConvenio)}</td>
-                    <td className="p-3 text-sky-300">{formatCOP(item.tarifaSimulada)}</td>
-                    <td className="p-3 text-rose-300">{formatCOP(item.costoTotalSimulado)}</td>
-                    <td className={`p-3 font-semibold ${Number(item.margen || 0) >= 0 ? 'text-lime-400' : 'text-rose-400'}`}>
+                    <td className="p-3 text-slate-500">{formatCOP(item.tarifaConvenio)}</td>
+                    <td className="p-3 text-sky-700">{formatCOP(item.tarifaSimulada)}</td>
+                    <td className="p-3 text-rose-600">{formatCOP(item.costoTotalSimulado)}</td>
+                    <td className={`p-3 font-semibold ${Number(item.margen || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                       {formatCOP(item.margen)}
                     </td>
-                    <td className="p-3 font-semibold text-white">{formatCOP(item.balance)}</td>
+                    <td className="p-3 font-semibold text-slate-900">{formatCOP(item.balance)}</td>
                   </tr>
 
                   {detalleInsumos.length > 0 && expandedExamenes[item.examenId] && (
-                    <tr className="border-b border-slate-700 bg-slate-900/50">
+                    <tr className="border-b border-slate-200 bg-slate-50">
                       <td colSpan={6} className="p-3">
-                        <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-3">
+                        <div className="rounded-xl border border-slate-200 bg-white p-3">
                           <div className="mb-2 flex items-center justify-between">
-                            <span className="text-[10px] uppercase tracking-[0.2em] text-slate-400">Detalle de insumos</span>
-                            <span className="text-xs text-slate-300">Subtotal: {formatCOP(subtotalInsumos)}</span>
+                            <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500">Detalle de insumos</span>
+                            <span className="text-xs text-slate-600">Subtotal: {formatCOP(subtotalInsumos)}</span>
                           </div>
-                          <div className="space-y-1.5 text-xs text-slate-200">
+                          <div className="space-y-1.5 text-xs text-slate-600">
                             {detalleInsumos.map((insumo) => (
-                              <div key={insumo.id} className="flex items-center justify-between gap-3 rounded bg-slate-800 px-2 py-1">
+                              <div key={insumo.id} className="flex items-center justify-between gap-3 rounded bg-slate-50 px-2 py-1">
                                 <span>{insumo.nombre_insumo}</span>
-                                <span className="text-slate-300">{Number(insumo.cantidad || 0)} × {formatCOP(insumo.valor_unitario)}</span>
+                                <span className="text-slate-500">{Number(insumo.cantidad || 0)} × {formatCOP(insumo.valor_unitario)}</span>
                               </div>
                             ))}
                           </div>

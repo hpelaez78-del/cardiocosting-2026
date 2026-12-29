@@ -51,8 +51,8 @@ const routeTitles = {
 const clasesNav = ({ isActive }) =>
   `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
     isActive
-      ? 'bg-cyan-500/10 text-cyan-200 ring-1 ring-cyan-400/25'
-      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+      ? 'bg-lime-50 text-lime-800 ring-1 ring-lime-200'
+      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
   }`;
 
 export default function AppShell() {
@@ -113,18 +113,15 @@ export default function AppShell() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
-      <div className="flex min-h-screen">
-        <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200 bg-slate-900 text-slate-100 lg:flex">
-          <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 ring-1 ring-cyan-400/40">
-              <Stethoscope className="h-5 w-5 text-cyan-300" />
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-cyan-300/80">
-                Cardiología
-              </p>
-              <h2 className="text-lg font-bold tracking-tight text-white">Siglo XXI</h2>
-            </div>
+      <div className="h-1.5 bg-gradient-to-r from-lime-600 via-lime-500 to-sky-500" />
+
+      <div className="flex min-h-[calc(100vh-6px)]">
+        <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+          <div className="flex flex-col items-start gap-2 border-b border-slate-200 px-5 py-5">
+            <img src="/logo.png" alt="Cardiología Siglo XXI" className="h-12 w-auto" />
+            <span className="rounded-full bg-lime-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-lime-700 ring-1 ring-lime-200">
+              CardioCosting
+            </span>
           </div>
 
           <div className="px-4 py-5">
@@ -141,31 +138,33 @@ export default function AppShell() {
             </nav>
           </div>
 
-          <div className="mt-auto border-t border-slate-800 p-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-              <p className="text-[10px] uppercase tracking-[0.22em] text-slate-400">Sesión</p>
-              <p className="mt-2 text-sm font-medium text-slate-200">{usuario?.rol || 'Sin rol'}</p>
+          <div className="mt-auto border-t border-slate-200 p-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="text-[10px] uppercase tracking-[0.22em] text-slate-500">Sesión</p>
+              <p className="mt-2 text-sm font-medium text-slate-800">{usuario?.rol || 'Sin rol'}</p>
               <p className="mt-1 text-[11px] text-slate-400">CardioCosting 2026</p>
             </div>
           </div>
         </aside>
 
         <div className="flex-1">
-          <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-sm">
-            <div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+          <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+            <div className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 lg:hidden">
-                  <Stethoscope className="h-4 w-4" />
-                </div>
+                <img
+                  src="/logo.png"
+                  alt="Cardiología Siglo XXI"
+                  className="h-8 w-auto lg:hidden"
+                />
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-lime-700">
                     Operación financiera
                   </p>
                   <h1 className="text-lg font-bold tracking-tight text-slate-900">CardioCosting</h1>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
                   <span className="text-xs font-medium text-slate-500">Sede</span>
                   <select
@@ -187,11 +186,11 @@ export default function AppShell() {
                   <ChevronDown className="h-4 w-4 text-slate-500" />
                 </div>
 
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-100 text-cyan-700">
+                <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 sm:flex">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-100 text-sky-700">
                     <CircleUserRound className="h-4 w-4" />
                   </div>
-                  <div className="hidden text-left sm:block">
+                  <div className="text-left">
                     <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">
                       {usuario?.rol || 'Usuario'}
                     </p>
@@ -205,7 +204,7 @@ export default function AppShell() {
                   type="button"
                   onClick={() => setMostrarCambioPassword(true)}
                   title="Cambiar contraseña"
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-lime-300 hover:text-lime-700"
                 >
                   <KeyRound className="h-4 w-4" />
                   <span className="hidden sm:inline">Clave</span>
@@ -232,7 +231,7 @@ export default function AppShell() {
                 className={({ isActive }) =>
                   `inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
                     isActive
-                      ? 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
+                      ? 'bg-lime-50 text-lime-700 ring-1 ring-lime-200'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`
                 }
@@ -245,7 +244,7 @@ export default function AppShell() {
 
           <main className="p-4 sm:p-6 lg:p-8">
             <div className="mb-6">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-lime-700">
                 {current.title}
               </p>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">

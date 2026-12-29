@@ -136,11 +136,11 @@ export default function Examenes() {
   return (
     <div className="max-w-7xl">
       <div className="mb-6">
-        <p className="text-sm uppercase tracking-[0.2em] text-teal-600">Catálogo</p>
+        <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Catálogo</p>
         <h1 className="text-3xl font-bold text-slate-900">Exámenes y parámetros de costo</h1>
       </div>
 
-      {error && <div className="mb-4 rounded border border-rose-900 bg-rose-950/40 p-3 text-sm text-rose-200">{error}</div>}
+      {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 
       <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
         La tarifa SOAT es el valor de referencia y no sobrescribe las tarifas de los convenios. El volumen global se usa como mix para repartir el volumen de las sedes que aún no tienen volúmenes explícitos por examen.
@@ -164,7 +164,7 @@ export default function Examenes() {
           <input type="number" min="0" step="0.01" value={form.tarifa_soat_referencia} onChange={(event) => cambiarCampo('tarifa_soat_referencia', event.target.value)} placeholder="Tarifa SOAT referencia" aria-label="Tarifa SOAT de referencia" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <input type="number" min="0" step="1" value={form.volumen_mes_proyectado} onChange={(event) => cambiarCampo('volumen_mes_proyectado', event.target.value)} placeholder="Volumen global" aria-label="Volumen mensual global" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <div className="flex gap-2 md:col-span-2">
-            <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded bg-teal-600 px-4 py-2 font-medium text-white disabled:opacity-60">
+            <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded bg-lime-600 px-4 py-2 font-medium text-white disabled:opacity-60">
               <Plus className="h-4 w-4" />
               {saving ? 'Guardando...' : editingId ? 'Guardar cambios' : 'Crear examen'}
             </button>

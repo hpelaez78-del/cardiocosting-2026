@@ -9,9 +9,15 @@ npm install
 npm run dev
 ```
 
-La aplicación queda en `http://127.0.0.1:5175`.
+La aplicación queda en `http://127.0.0.1:5175`. El cliente llama al API con la ruta relativa `/api/v1`; Vite reenvía `/api` a `http://127.0.0.1:5000` (configurable con `VITE_API_PROXY`).
 
-El backend debe estar en `http://127.0.0.1:5000` (configurable con `VITE_API_URL` en `.env`).
+## Producción
+
+```bash
+npm run build
+```
+
+El backend (`npm start` en `backend/`) sirve `frontend/dist` en `http://127.0.0.1:5000`, con el API en el mismo origen.
 
 ## Comandos
 

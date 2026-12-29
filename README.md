@@ -35,6 +35,8 @@ npm run migrate
 
 Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen, `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede y `005_configuracion.sql` crea las tablas de permisos, permisos por rol y fórmulas de costos.
 
+El backend también aplica automáticamente las migraciones pendientes al iniciar, tanto en local como en Render. Si una migración falla, el arranque se detiene para no servir una versión inconsistente.
+
 ## Configuración del backend
 
 ```bash
@@ -51,7 +53,7 @@ Edita `backend/.env` y completa:
   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
   ```
 - `FRONTEND_URL` con la URL desde la que se abre el frontend. Por defecto `http://localhost:5175`.
-- `HOST`: déjalo en `127.0.0.1` para uso local. Usa `0.0.0.0` solo si necesitas acceso desde otros equipos.
+- `HOST`: déjalo en `127.0.0.1` para uso local. Si no se define (por ejemplo en Render), el servidor escucha en `0.0.0.0`. Usa `0.0.0.0` también si necesitas acceso desde otros equipos de la red.
 
 No hay usuarios ni contraseñas por defecto. Crea el primer usuario:
 
@@ -69,7 +71,7 @@ npm run dev     # con nodemon
 npm start
 ```
 
-El backend escucha en `http://127.0.0.1:5000` por defecto.
+Con el `HOST=127.0.0.1` del `.env` de ejemplo, el backend escucha en `http://127.0.0.1:5000`. Si `HOST` no está definido, escucha en `0.0.0.0` (necesario en Render y otros servicios en la nube).
 
 ## Configuración del frontend (desarrollo)
 
@@ -95,6 +97,16 @@ npm start
 El backend detecta `frontend/dist/index.html` y sirve la SPA en `http://127.0.0.1:5000`, con el API en `/api/v1` en el mismo origen. Recompila el frontend cada vez que cambies su código. El servicio estático se puede desactivar con `SERVE_FRONTEND=false`.
 
 No uses `npm run dev` del frontend para producción.
+
+### Despliegue en Render
+
+- Root Directory: `backend`.
+- Build Command: `npm install`.
+- Start Command: `npm start`.
+- Variables mínimas: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_PORT`, `JWT_SECRET` y `FRONTEND_URL` (si el frontend está en otro dominio).
+- No definas `HOST=127.0.0.1` en Render. Si no defines `HOST`, el servidor usa `0.0.0.0`; también puedes definir explícitamente `HOST=0.0.0.0`.
+- El backend expone `GET /health` para monitoreo.
+- Al iniciar, aplica automáticamente las migraciones pendientes contra la base configurada.
 
 ## Acceso desde otros equipos de la red local (opcional)
 
@@ -166,7 +178,7 @@ La interfaz usa la identidad de [cardiosigloxxi.com](https://cardiosigloxxi.com/
 - No hay credenciales por defecto en el código, la interfaz ni los seeds.
 - El inicio de sesión usa bcrypt, responde con un mensaje genérico ante credenciales incorrectas y limita los intentos fallidos (10 cada 15 minutos por IP + correo).
 - El token JWT expira a las 8 horas por defecto (`JWT_EXPIRES_IN`). El backend valida en cada petición que el usuario siga activo, el rol vigente y los permisos del rol.
-- No se aceptan orígenes CORS de terceros; el allowlist sale de `FRONTEND_URL` y de los puertos locales de desarrollo.
+- CORS permitido para `FRONTEND_URL`, `localhost`/`127.0.0.1`, dominios `*.vercel.app` y redes privadas. No se aceptan otros orígenes de terceros; para un dominio propio de frontend, agrégalo a `FRONTEND_URL`.
 - El cambio de contraseña está disponible desde el botón «Clave» de la barra superior (`POST /auth/password`).
 - Los cambios exitosos hechos por la API se registran en la tabla `auditoria` (usuario, acción, entidad, ruta, estado y detalles con contraseñas redactadas). En las actualizaciones y eliminaciones también se guarda el estado anterior del registro. Se consultan en **Auditoría**, visible para los roles con permiso `auditoria.ver`.
 - Los `.env`, `node_modules`, `dist` y respaldos están excluidos en `.gitignore`.
@@ -177,6 +189,7 @@ La interfaz usa la identidad de [cardiosigloxxi.com](https://cardiosigloxxi.com/
 
 Todos bajo `/api/v1`. Salvo `POST /auth/login`, requieren `Authorization: Bearer <token>`.
 
+- `GET /health` (sin autenticación, fuera de `/api/v1`) para monitoreo del servicio
 - `POST /auth/login`, `GET /auth/me`, `POST /auth/password`
 - `GET /sedes`, `POST /sedes`, `PUT /sedes/:id`
 - `GET /sedes/:id/costos-adicionales`, `POST /sedes/:id/costos-adicionales`, `PUT /sedes/:id/costos-adicionales/:costoId`, `DELETE /sedes/:id/costos-adicionales/:costoId`

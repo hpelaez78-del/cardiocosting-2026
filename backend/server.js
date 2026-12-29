@@ -5,13 +5,14 @@ const cors = require('cors');
 require('dotenv').config();
 
 const db = require('./src/config/db');
+const { ejecutarMigraciones } = require('./src/services/migracionesService');
 const authRoutes = require('./src/routes/authRoutes');
 const apiRoutes = require('./src/routes/apiRoutes');
 const conveniosRoutes = require('./src/routes/conveniosRoutes');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || '0.0.0.0';
 
 if (!process.env.JWT_SECRET) {
   console.error('[FATAL] JWT_SECRET no está definido. Configúralo en tu archivo .env.');
@@ -45,20 +46,25 @@ const isAllowedOrigin = (origin) => {
     return true;
   }
 
-  // En desarrollo se acepta cualquier puerto local, pero nunca hosts de terceros.
-  if (process.env.NODE_ENV !== 'production') {
-    try {
-      const url = new URL(origin);
-      return (
-        (url.protocol === 'http:' || url.protocol === 'https:') &&
-        (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
-      );
-    } catch {
+  try {
+    const url = new URL(origin);
+
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
       return false;
     }
-  }
 
-  return false;
+    const hostname = url.hostname;
+    const isLocal = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]'].includes(hostname);
+    const isVercel = hostname.endsWith('.vercel.app');
+    const isPrivateNetwork =
+      hostname.startsWith('10.') ||
+      hostname.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(hostname);
+
+    return isLocal || isVercel || isPrivateNetwork;
+  } catch {
+    return false;
+  }
 };
 
 const CSP_API = "default-src 'none'; frame-ancestors 'none'";
@@ -102,6 +108,10 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '100kb' }));
 
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', service: 'cardiocosting-backend' });
+});
+
 // Montaje de rutas (v1). No se mantiene el alias legacy /api.
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/convenios', conveniosRoutes);
@@ -141,6 +151,7 @@ app.use((err, req, res, next) => {
 });
 
 const iniciar = async () => {
+  await ejecutarMigraciones(db);
   await db.ensureDefaultConvenio();
 
   return new Promise((resolve, reject) => {

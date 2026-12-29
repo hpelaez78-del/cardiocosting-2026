@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
@@ -222,6 +223,22 @@ export default function Simulador() {
 
   return (
     <div className="max-w-7xl">
+      <AyudaPantalla titulo="Ayuda · Paso 8: Simulador">
+        <p>
+          Prueba escenarios de tarifa y volumen sobre una sede y un convenio. Los escenarios se pueden guardar y recuperar del historial.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Sede:</strong> sede cuyo modelo de costos se va a simular.</li>
+          <li><strong>Convenio:</strong> tarifa base del escenario.</li>
+          <li><strong>Incremento tarifario %:</strong> porcentaje de ajuste sobre las tarifas del convenio.</li>
+          <li><strong>Variación de volumen %:</strong> cambia el volumen de la sede y recalcula el costo fijo unitario; no solo escala la cantidad de exámenes.</li>
+          <li><strong>Nombre del escenario:</strong> etiqueta con la que se guarda en el historial.</li>
+        </ul>
+        <p>
+          El balance proyectado es la utilidad total del escenario. Un valor negativo indica que el escenario no es rentable. La variación de volumen también puede diluir o concentrar el costo fijo.
+        </p>
+      </AyudaPantalla>
+
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Simulación</p>
@@ -239,7 +256,7 @@ export default function Simulador() {
       <div className="mb-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-4">
         <div>
           <label className="mb-2 block text-sm text-slate-600" htmlFor="simulador-sede">Sede</label>
-          <select id="simulador-sede" value={selectedSede} onChange={(event) => setSelectedSede(event.target.value)} className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800">
+          <select id="simulador-sede" value={selectedSede} onChange={(event) => setSelectedSede(event.target.value)} title="Sede cuyo modelo de costos se simula." className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800">
             {sedes.map((sede) => (
               <option key={sede.id} value={sede.id}>{sede.nombre}</option>
             ))}
@@ -251,6 +268,7 @@ export default function Simulador() {
             id="simulador-convenio"
             value={selectedConvenioId}
             onChange={(event) => setSelectedConvenioId(event.target.value)}
+            title="Convenio base del escenario."
             className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
           >
             {convenios.length === 0 ? <option value="">Cargando...</option> : null}
@@ -261,11 +279,11 @@ export default function Simulador() {
         </div>
         <div>
           <label className="mb-2 block text-sm text-slate-600" htmlFor="simulador-incremento">Incremento tarifario %</label>
-          <input id="simulador-incremento" type="number" value={incremento} onChange={(event) => setIncremento(Number(event.target.value) || 0)} className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input id="simulador-incremento" type="number" value={incremento} onChange={(event) => setIncremento(Number(event.target.value) || 0)} title="Porcentaje de ajuste sobre las tarifas del convenio." className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
         </div>
         <div>
           <label className="mb-2 block text-sm text-slate-600" htmlFor="simulador-volumen">Variación de volumen %</label>
-          <input id="simulador-volumen" type="number" value={volumen} onChange={(event) => setVolumen(Number(event.target.value) || 0)} className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input id="simulador-volumen" type="number" value={volumen} onChange={(event) => setVolumen(Number(event.target.value) || 0)} title="Cambia el volumen de la sede y recalcula su costo fijo unitario." className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
         </div>
       </div>
 
@@ -284,6 +302,7 @@ export default function Simulador() {
               value={nombreEscenario}
               onChange={(event) => setNombreEscenario(event.target.value)}
               placeholder="Ej. Incremento tarifario 2027"
+              title="Nombre con el que se guarda el escenario en el historial."
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
             />
           </div>

@@ -76,11 +76,29 @@ const leerDatosExamen = (
 
 const getExamenes = async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT ${CAMPOS_EXAMEN}
-       FROM examenes
-       ORDER BY nombre ASC;`
-    );
+    const result = await pool.query(`
+      SELECT
+        e.id,
+        e.codigo_cups,
+        e.nombre,
+        e.minutos_medico,
+        e.minutos_asistencial,
+        e.costo_insumos_directos,
+        e.costo_depreciacion_equipos,
+        e.tarifa_soat_referencia,
+        e.volumen_mes_proyectado,
+        COALESCE((
+          SELECT json_agg(
+            json_build_object('rol_id', erm.rol_id, 'minutos', erm.minutos)
+            ORDER BY erm.rol_id
+          )
+          FROM examen_roles_minutos erm
+          WHERE erm.examen_id = e.id
+            AND LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
+        ), '[]'::json) AS roles
+      FROM examenes e
+      ORDER BY e.nombre ASC;
+    `);
 
     return res.json(result.rows);
   } catch (error) {
@@ -235,9 +253,116 @@ const deleteExamen = async (req, res) => {
   }
 };
 
+const obtenerRolesExamen = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const examenRes = await pool.query('SELECT id FROM examenes WHERE id = $1;', [id]);
+
+    if (examenRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Examen no encontrado' });
+    }
+
+    const result = await pool.query(
+      `SELECT
+         erm.rol_id,
+         erm.minutos,
+         pc.cargo
+       FROM examen_roles_minutos erm
+       JOIN personal_cargos pc ON pc.id = erm.rol_id
+       WHERE erm.examen_id = $1
+         AND LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
+       ORDER BY pc.cargo ASC;`,
+      [id]
+    );
+
+    return res.json(result.rows);
+  } catch (error) {
+    return responderError(res, error, 'obtenerRolesExamen');
+  }
+};
+
+const actualizarRolesExamen = async (req, res) => {
+  const { id } = req.params;
+  const lista = req.body?.roles;
+
+  try {
+    if (!Array.isArray(lista)) {
+      return res.status(400).json({ error: 'Debes enviar la lista de roles.' });
+    }
+
+    const filas = lista.map((item, indice) => ({
+      rolId: validarTexto(item?.rol_id, {
+        campo: `El rol de la fila ${indice + 1}`,
+        max: 50,
+      }),
+      minutos: validarNumero(item?.minutos, {
+        campo: `Los minutos del rol de la fila ${indice + 1}`,
+        min: 0,
+        max: 100_000,
+      }),
+    }));
+
+    if (new Set(filas.map((fila) => fila.rolId)).size !== filas.length) {
+      return res.status(400).json({ error: 'Hay roles repetidos en el listado.' });
+    }
+
+    if (filas.some((fila) => ['medico', 'asistencial'].includes(fila.rolId.toLowerCase()))) {
+      return res.status(400).json({
+        error: 'Los roles medico y asistencial se configuran en los minutos base del examen.',
+      });
+    }
+
+    const examenRes = await pool.query('SELECT id FROM examenes WHERE id = $1;', [id]);
+
+    if (examenRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Examen no encontrado' });
+    }
+
+    if (filas.length > 0) {
+      const rolesRes = await pool.query(
+        'SELECT id FROM personal_cargos WHERE id = ANY($1::text[]);',
+        [filas.map((fila) => fila.rolId)]
+      );
+
+      if (rolesRes.rows.length !== filas.length) {
+        return res.status(400).json({ error: 'Alguno de los roles indicados no existe.' });
+      }
+    }
+
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM examen_roles_minutos WHERE examen_id = $1;', [id]);
+
+      for (const fila of filas) {
+        await client.query(
+          `INSERT INTO examen_roles_minutos (examen_id, rol_id, minutos)
+           VALUES ($1, $2, $3);`,
+          [id, fila.rolId, fila.minutos]
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    return obtenerRolesExamen(req, res);
+  } catch (error) {
+    return responderError(res, error, 'actualizarRolesExamen');
+  }
+};
+
 module.exports = {
   getExamenes,
   createExamen,
   updateExamen,
   deleteExamen,
+  obtenerRolesExamen,
+  actualizarRolesExamen,
 };

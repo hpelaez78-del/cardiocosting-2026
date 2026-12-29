@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 
@@ -26,6 +27,8 @@ const examenVacio = () => ({
 export default function Examenes() {
   const [examenes, setExamenes] = useState([]);
   const [form, setForm] = useState(examenVacio);
+  const [rolesPersonal, setRolesPersonal] = useState([]);
+  const [rolesExamen, setRolesExamen] = useState({});
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -47,13 +50,27 @@ export default function Examenes() {
     }
   };
 
+  const cargarRolesPersonal = async () => {
+    try {
+      const res = await api.get('/personal');
+      const items = Array.isArray(res?.data) ? res.data : [];
+      setRolesPersonal(
+        items.filter((rol) => !['medico', 'asistencial'].includes(String(rol.id).toLowerCase()))
+      );
+    } catch (err) {
+      console.error('No se pudieron cargar los roles adicionales:', err);
+    }
+  };
+
   useEffect(() => {
     cargarExamenes();
+    cargarRolesPersonal();
   }, []);
 
   const resetForm = () => {
     setEditingId(null);
     setForm(examenVacio());
+    setRolesExamen({});
   };
 
   const cambiarCampo = (campo, valor) => {
@@ -77,10 +94,29 @@ export default function Examenes() {
         volumen_mes_proyectado: Number(form.volumen_mes_proyectado) || 0,
       };
 
+      let savedId = editingId;
+
       if (editingId) {
         await api.put(`/examenes/${encodeURIComponent(editingId)}`, payload);
       } else {
-        await api.post('/examenes', { ...payload, id: form.id });
+        const creado = await api.post('/examenes', { ...payload, id: form.id });
+        savedId = creado?.data?.data?.id;
+      }
+
+      if (savedId && rolesPersonal.length > 0) {
+        try {
+          await api.put(`/examenes/${encodeURIComponent(savedId)}/roles`, {
+            roles: rolesPersonal.map((rol) => ({
+              rol_id: rol.id,
+              minutos: Number(rolesExamen[rol.id]) || 0,
+            })),
+          });
+        } catch (rolesError) {
+          if (!editingId) {
+            setEditingId(savedId);
+          }
+          throw rolesError;
+        }
       }
 
       resetForm();
@@ -105,6 +141,12 @@ export default function Examenes() {
       tarifa_soat_referencia: examen.tarifa_soat_referencia ?? 0,
       volumen_mes_proyectado: examen.volumen_mes_proyectado ?? 0,
     });
+
+    const mapaRoles = {};
+    (Array.isArray(examen.roles) ? examen.roles : []).forEach((rol) => {
+      mapaRoles[rol.rol_id] = rol.minutos ?? 0;
+    });
+    setRolesExamen(mapaRoles);
   };
 
   const handleDelete = async (examen) => {
@@ -140,11 +182,27 @@ export default function Examenes() {
         <h1 className="text-3xl font-bold text-slate-900">Exámenes y parámetros de costo</h1>
       </div>
 
-      {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
+      <AyudaPantalla titulo="Ayuda · Paso 3: Exámenes">
+        <p>
+          Define el catálogo de exámenes y sus parámetros de costo. Estos datos alimentan el Evaluador, el Dashboard y el Simulador.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>ID:</strong> identificador del examen; no se cambia después de crearlo.</li>
+          <li><strong>Código CUPS:</strong> código de referencia del procedimiento.</li>
+          <li><strong>Nombre:</strong> nombre visible del examen.</li>
+          <li><strong>Minutos médico / asistencial:</strong> tiempo base de cada rol en el examen.</li>
+          <li><strong>Insumos directos:</strong> costo estimado de materiales; se usa solo cuando el examen no tiene detalle de insumos en el paso 4.</li>
+          <li><strong>Depreciación de equipos:</strong> costo mensual prorrateado por uso.</li>
+          <li><strong>Tarifa SOAT de referencia:</strong> valor orientativo; no sobrescribe las tarifas de los convenios.</li>
+          <li><strong>Volumen global:</strong> se usa como mezcla para repartir el volumen de sedes sin volúmenes explícitos por examen.</li>
+          <li><strong>Roles adicionales:</strong> minutos de otros roles por examen; se suman al costo de mano de obra. Esos roles se crean en Personal.</li>
+        </ul>
+        <p>
+          Eliminar un examen borra también sus insumos, tarifas, volúmenes y minutos de roles adicionales.
+        </p>
+      </AyudaPantalla>
 
-      <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
-        La tarifa SOAT es el valor de referencia y no sobrescribe las tarifas de los convenios. El volumen global se usa como mix para repartir el volumen de las sedes que aún no tienen volúmenes explícitos por examen.
-      </div>
+      {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 
       {!esAdministrador && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
@@ -154,15 +212,46 @@ export default function Examenes() {
 
       {esAdministrador && (
         <form onSubmit={handleSubmit} className="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4">
-          <input value={form.id} disabled={Boolean(editingId)} onChange={(event) => cambiarCampo('id', event.target.value)} placeholder="ID" aria-label="ID del examen" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" required />
-          <input value={form.codigo_cups} onChange={(event) => cambiarCampo('codigo_cups', event.target.value)} placeholder="Código CUPS" aria-label="Código CUPS" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input value={form.nombre} onChange={(event) => cambiarCampo('nombre', event.target.value)} placeholder="Nombre del examen" aria-label="Nombre del examen" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 md:col-span-2" required />
-          <input type="number" min="0" step="0.01" value={form.minutos_medico} onChange={(event) => cambiarCampo('minutos_medico', event.target.value)} placeholder="Minutos médicos" aria-label="Minutos médicos" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="0.01" value={form.minutos_asistencial} onChange={(event) => cambiarCampo('minutos_asistencial', event.target.value)} placeholder="Minutos asistenciales" aria-label="Minutos asistenciales" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="0.01" value={form.costo_insumos_directos} onChange={(event) => cambiarCampo('costo_insumos_directos', event.target.value)} placeholder="Insumos directos" aria-label="Costo de insumos directos" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="0.01" value={form.costo_depreciacion_equipos} onChange={(event) => cambiarCampo('costo_depreciacion_equipos', event.target.value)} placeholder="Depreciación equipos" aria-label="Depreciación de equipos" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="0.01" value={form.tarifa_soat_referencia} onChange={(event) => cambiarCampo('tarifa_soat_referencia', event.target.value)} placeholder="Tarifa SOAT referencia" aria-label="Tarifa SOAT de referencia" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="1" value={form.volumen_mes_proyectado} onChange={(event) => cambiarCampo('volumen_mes_proyectado', event.target.value)} placeholder="Volumen global" aria-label="Volumen mensual global" className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input value={form.id} disabled={Boolean(editingId)} onChange={(event) => cambiarCampo('id', event.target.value)} placeholder="ID" aria-label="ID del examen" title="Identificador único del examen; no se cambia después de crearlo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" required />
+          <input value={form.codigo_cups} onChange={(event) => cambiarCampo('codigo_cups', event.target.value)} placeholder="Código CUPS" aria-label="Código CUPS" title="Código de referencia del procedimiento." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input value={form.nombre} onChange={(event) => cambiarCampo('nombre', event.target.value)} placeholder="Nombre del examen" aria-label="Nombre del examen" title="Nombre visible del examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 md:col-span-2" required />
+          <input type="number" min="0" step="0.01" value={form.minutos_medico} onChange={(event) => cambiarCampo('minutos_medico', event.target.value)} placeholder="Minutos médicos" aria-label="Minutos médicos" title="Minutos de tiempo médico por examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input type="number" min="0" step="0.01" value={form.minutos_asistencial} onChange={(event) => cambiarCampo('minutos_asistencial', event.target.value)} placeholder="Minutos asistenciales" aria-label="Minutos asistenciales" title="Minutos de tiempo asistencial por examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input type="number" min="0" step="0.01" value={form.costo_insumos_directos} onChange={(event) => cambiarCampo('costo_insumos_directos', event.target.value)} placeholder="Insumos directos" aria-label="Costo de insumos directos" title="Costo estimado de materiales; se usa si el examen no tiene detalle de insumos en el paso 4." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input type="number" min="0" step="0.01" value={form.costo_depreciacion_equipos} onChange={(event) => cambiarCampo('costo_depreciacion_equipos', event.target.value)} placeholder="Depreciación equipos" aria-label="Depreciación de equipos" title="Costo mensual prorrateado por uso de equipos." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input type="number" min="0" step="0.01" value={form.tarifa_soat_referencia} onChange={(event) => cambiarCampo('tarifa_soat_referencia', event.target.value)} placeholder="Tarifa SOAT referencia" aria-label="Tarifa SOAT de referencia" title="Tarifa de referencia; no sobrescribe las tarifas de los convenios." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <input type="number" min="0" step="1" value={form.volumen_mes_proyectado} onChange={(event) => cambiarCampo('volumen_mes_proyectado', event.target.value)} placeholder="Volumen global" aria-label="Volumen mensual global" title="Volumen mensual de referencia; se usa como mezcla para repartir el volumen de las sedes." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+
+          {rolesPersonal.length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 md:col-span-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Roles adicionales · minutos por examen
+              </p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                Estos tiempos se suman al costo de mano de obra del examen. Los roles medico y asistencial se configuran en los campos de minutos superiores.
+              </p>
+              <div className="mt-3 grid gap-3 md:grid-cols-3">
+                {rolesPersonal.map((rol) => (
+                  <label key={rol.id} className="text-sm text-slate-700">
+                    <span className="mb-1 block text-xs font-medium text-slate-600">{rol.cargo || rol.id}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      title={`Minutos que el rol ${rol.cargo || rol.id} dedica a cada examen.`}
+                      aria-label={`Minutos de ${rol.cargo || rol.id}`}
+                      value={rolesExamen[rol.id] ?? ''}
+                      onChange={(event) =>
+                        setRolesExamen((actual) => ({ ...actual, [rol.id]: event.target.value }))
+                      }
+                      className="w-full rounded border border-slate-200 bg-white p-2 text-slate-800"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="flex gap-2 md:col-span-2">
             <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded bg-lime-600 px-4 py-2 font-medium text-white disabled:opacity-60">
               <Plus className="h-4 w-4" />

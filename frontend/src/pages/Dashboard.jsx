@@ -8,10 +8,12 @@ import {
   Building2,
   Microscope,
   RefreshCw,
+  Stethoscope,
   TrendingUp,
   Users,
 } from 'lucide-react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { useSedeContext } from '../context/SedeContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
 
@@ -196,18 +198,35 @@ export default function Dashboard() {
     },
   ];
 
-  const modulos = [
-    { to: '/evaluador', label: 'Evaluador', icon: Activity, badge: `${countGanancia} en ganancia` },
-    { to: '/sedes', label: 'Sedes', icon: Building2, badge: `${sedes.length} sedes activas` },
-    { to: '/examenes', label: 'Exámenes', icon: Microscope, badge: `${examenes.length} procedimientos` },
-    { to: '/personal', label: 'Personal', icon: Users, badge: `${roles.length} perfiles` },
-    { to: '/insumos', label: 'Insumos', icon: Boxes, badge: `${insumosDetalle.length} registros` },
-    { to: '/volumenes', label: 'Volúmenes', icon: BarChart3, badge: `${totalVolumen.toLocaleString('es-CO', { maximumFractionDigits: 0 })} pacientes/mes` },
-    { to: '/simulador', label: 'Simulador', icon: TrendingUp, badge: 'Qué pasaría si...' },
+  const pasos = [
+    { paso: 1, to: '/sedes', label: 'Sedes', icon: Building2, badge: `${sedes.length} sedes activas` },
+    { paso: 2, to: '/personal', label: 'Personal', icon: Users, badge: `${roles.length} perfiles` },
+    { paso: 3, to: '/examenes', label: 'Exámenes', icon: Microscope, badge: `${examenes.length} procedimientos` },
+    { paso: 4, to: '/insumos', label: 'Insumos', icon: Boxes, badge: `${insumosDetalle.length} registros` },
+    { paso: 5, to: '/convenios', label: 'Convenios', icon: Stethoscope, badge: 'Tarifas por EPS' },
+    { paso: 6, to: '/volumenes', label: 'Volúmenes', icon: BarChart3, badge: `${totalVolumen.toLocaleString('es-CO', { maximumFractionDigits: 0 })} pacientes/mes` },
+    { paso: 7, to: '/evaluador', label: 'Evaluador', icon: Activity, badge: `${countGanancia} en ganancia` },
+    { paso: 8, to: '/simulador', label: 'Simulador', icon: TrendingUp, badge: 'Qué pasaría si...' },
   ];
 
   return (
     <div className="space-y-6">
+      <AyudaPantalla titulo="¿Cómo leer este dashboard?">
+        <p>
+          Esta vista resume la rentabilidad de la sede y el convenio seleccionados. Es el punto de partida para saber si el modelo ya está listo para simular.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Sede:</strong> se elige en el selector superior y aplica a todo el dashboard.</li>
+          <li><strong>Convenio activo:</strong> define la tarifa con la que se calculan los márgenes.</li>
+          <li><strong>Margen mensual estimado:</strong> suma de (tarifa − costo real) × volumen de cada examen.</li>
+          <li><strong>Matriz de rentabilidad:</strong> muestra mano de obra, insumos, depreciación, costo fijo, costo real, tarifa y margen por examen.</li>
+          <li><strong>Estado general:</strong> indica si la sede está rentable o si hay procedimientos en pérdida.</li>
+        </ul>
+        <p>
+          Ruta recomendada: 1 Sedes, 2 Personal, 3 Exámenes, 4 Insumos, 5 Convenios, 6 Volúmenes, 7 Evaluador y 8 Simulador.
+        </p>
+      </AyudaPantalla>
+
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">Convenio activo</p>
@@ -217,6 +236,7 @@ export default function Dashboard() {
           value={selectedConvenioId}
           onChange={(event) => setSelectedConvenioId(event.target.value)}
           aria-label="Convenio activo"
+          title="Convenio activo: define la tarifa con la que se calculan los márgenes del dashboard."
           className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 shadow-sm"
         >
           {convenios.length === 0 && <option value="">Sin convenios</option>}
@@ -396,15 +416,16 @@ export default function Dashboard() {
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">Módulos</p>
-            <h3 className="mt-1 text-xl font-bold text-slate-900">Configuración operativa</h3>
-          </div>
+        <div className="mb-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">Ruta de trabajo</p>
+          <h3 className="mt-1 text-xl font-bold text-slate-900">Paso a paso antes de simular</h3>
+          <p className="mt-2 max-w-3xl text-sm text-slate-500">
+            Completa los pasos 1 a 6 para cargar los datos del modelo, revisa el margen en el Evaluador (7) y prueba escenarios en el Simulador (8).
+          </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {modulos.map((tab) => {
+          {pasos.map((tab) => {
             const Icon = tab.icon;
 
             return (
@@ -412,10 +433,14 @@ export default function Dashboard() {
                 key={tab.to}
                 type="button"
                 onClick={() => navigate(tab.to)}
-                className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left transition hover:border-cyan-200 hover:bg-cyan-50"
+                title={`Ir al paso ${tab.paso}: ${tab.label}`}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left transition hover:border-lime-300 hover:bg-lime-50"
               >
-                <div className="mb-3 inline-flex rounded-xl bg-white p-2 text-cyan-700 ring-1 ring-slate-200">
-                  <Icon className="h-4 w-4" />
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime-100 text-sm font-bold text-lime-800">
+                    {tab.paso}
+                  </span>
+                  <Icon className="h-4 w-4 text-sky-600" />
                 </div>
                 <p className="text-base font-bold text-slate-900">{tab.label}</p>
                 <p className="mt-1 text-xs text-slate-500">{tab.badge}</p>

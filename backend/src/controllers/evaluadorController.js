@@ -9,6 +9,10 @@ const {
   obtenerVolumenesExplicitos,
   aplicarVolumenesSede,
 } = require('../services/volumenesService');
+const {
+  obtenerMapaMinutosRoles,
+  calcularCostoPersonalExtra,
+} = require('../services/rolesExtraService');
 const { responderError } = require('../utils/httpErrors');
 
 const evaluarSede = async (req, res) => {
@@ -58,6 +62,8 @@ const evaluarSede = async (req, res) => {
       );
     });
 
+    const minutosRolesMap = await obtenerMapaMinutosRoles(pool);
+
     const examenesRes = await pool.query(`
       SELECT
         e.id,
@@ -98,8 +104,13 @@ const evaluarSede = async (req, res) => {
           0
       ) || 0;
 
+      const costoPersonalExtra = calcularCostoPersonalExtra(
+        minutosRolesMap.get(String(examen.id)),
+        rolesMap
+      );
+
       const calculo = calcularCostoExamen(
-        { ...examen, tarifa_convenio: tarifaConvenio },
+        { ...examen, costoPersonalExtra, tarifa_convenio: tarifaConvenio },
         rolesMap,
         sede
       );

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Boxes, Package2, Pencil, Plus, Trash2, TrendingUp } from 'lucide-react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 
@@ -156,6 +157,21 @@ export default function Insumos() {
 
   return (
     <div className="space-y-6">
+      <AyudaPantalla titulo="Ayuda · Paso 4: Insumos">
+        <p>
+          Registra los materiales detallados por examen. Este detalle reemplaza el costo de insumos directos que hayas escrito en el paso 3.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Examen:</strong> procedimiento al que pertenece el insumo.</li>
+          <li><strong>Insumo:</strong> nombre del material o consumible.</li>
+          <li><strong>Cantidad:</strong> unidades usadas por examen.</li>
+          <li><strong>Valor unitario:</strong> costo de una unidad del insumo.</li>
+        </ul>
+        <p>
+          Si un examen tiene al menos un insumo registrado, su costo de materiales se calcula como la suma de cantidad × valor unitario y ya no se usa el costo de insumos directos del paso 3.
+        </p>
+      </AyudaPantalla>
+
       <div className="grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
@@ -211,6 +227,7 @@ export default function Insumos() {
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"
               required
               aria-label="Examen"
+              title="Examen al que pertenece el insumo."
             >
               <option value="">Seleccione examen</option>
               {examenes.map((examen) => (
@@ -225,6 +242,7 @@ export default function Insumos() {
               onChange={(event) => handleChange('nombre_insumo', event.target.value)}
               placeholder="Nombre del insumo"
               aria-label="Nombre del insumo"
+              title="Nombre del material o consumible."
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"
               required
             />
@@ -237,6 +255,7 @@ export default function Insumos() {
               onChange={(event) => handleChange('cantidad', event.target.value)}
               placeholder="Cantidad"
               aria-label="Cantidad"
+              title="Unidades usadas por examen."
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"
               required
             />
@@ -249,6 +268,7 @@ export default function Insumos() {
               onChange={(event) => handleChange('valor_unitario', event.target.value)}
               placeholder="Valor unitario"
               aria-label="Valor unitario"
+              title="Costo de una unidad del insumo."
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"
               required
             />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
@@ -96,6 +97,7 @@ export default function Volumenes() {
             id="volumenes-sede"
             value={selectedSede}
             onChange={(event) => setSelectedSede(event.target.value)}
+            title="Sede cuyo volumen mensual se edita."
             className="rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-sm"
           >
             {sedes.map((sede) => (
@@ -104,6 +106,21 @@ export default function Volumenes() {
           </select>
         </div>
       </div>
+
+      <AyudaPantalla titulo="Ayuda · Paso 6: Volúmenes">
+        <p>
+          Distribuye el volumen mensual de la sede entre los exámenes. El total de la sede es la suma de los volúmenes por examen.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Sede:</strong> sede cuyo volumen se está editando; el selector superior también la cambia.</li>
+          <li><strong>Volumen por examen:</strong> pacientes o procedimientos esperados al mes. Debe ser un número entero.</li>
+          <li><strong>Origen explícito:</strong> existen volúmenes guardados para esta sede y se usan tal cual.</li>
+          <li><strong>Origen distribuido:</strong> no hay volúmenes explícitos y el sistema reparte el volumen total de la sede según el volumen global de cada examen (mix).</li>
+        </ul>
+        <p>
+          Al guardar se actualiza el volumen total de la sede y se recalcula el costo fijo por unidad. Si no hay volúmenes explícitos, se sigue usando la distribución proporcional.
+        </p>
+      </AyudaPantalla>
 
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
       {success && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{success}</div>}
@@ -143,6 +160,7 @@ export default function Volumenes() {
                     min="0"
                     step="1"
                     aria-label={`Volumen mensual de ${item.nombre}`}
+                    title="Volumen mensual del examen en esta sede; debe ser un número entero."
                     disabled={!puedeEditar}
                     value={item.volumenMes}
                     onChange={(event) => cambiarVolumen(item.examenId, event.target.value)}

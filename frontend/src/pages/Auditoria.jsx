@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 
@@ -84,6 +85,7 @@ export default function Auditoria() {
               id="auditoria-entidad"
               value={entidad}
               onChange={(event) => setEntidad(event.target.value)}
+              title="Filtra los registros de auditoría por tipo de entidad."
               className="rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-sm"
             >
               {ENTIDADES.map((item) => (
@@ -96,6 +98,20 @@ export default function Auditoria() {
           </button>
         </div>
       </div>
+
+      <AyudaPantalla titulo="Ayuda · Auditoría">
+        <p>
+          Consulta los cambios realizados por la API: creación, edición y eliminación de sedes, exámenes, personal, insumos, convenios, volúmenes y simulaciones.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Entidad:</strong> filtra los registros por tipo de dato.</li>
+          <li><strong>Refrescar:</strong> vuelve a consultar los últimos 200 registros.</li>
+          <li><strong>Ver detalles:</strong> muestra la ruta, el estado HTTP, los datos enviados y, cuando aplica, el estado anterior del registro.</li>
+        </ul>
+        <p>
+          Las contraseñas y claves se ocultan en los detalles. Los cambios hechos directamente con SQL sobre la base de datos no aparecen aquí; solo las operaciones exitosas pasan por la API.
+        </p>
+      </AyudaPantalla>
 
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 

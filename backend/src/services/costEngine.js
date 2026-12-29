@@ -21,7 +21,8 @@ const calcularCostoExamen = (examen, rolesMap, sede) => {
   const minAsistencial = Number(examen.min_asis ?? examen.minutos_asistencial ?? 0) || 0;
   const costoMedico = minMedico * (Number(rolesMap.medico) || 0);
   const costoAsistencial = minAsistencial * (Number(rolesMap.asistencial) || 0);
-  const costoPersonalTotal = costoMedico + costoAsistencial;
+  const costoPersonalExtra = Number(examen.costoPersonalExtra) || 0;
+  const costoPersonalTotal = costoMedico + costoAsistencial + costoPersonalExtra;
 
   const gastosFijosSede =
     Number(sede.arriendo ?? sede.arriendo_mensual ?? 0) +
@@ -47,6 +48,7 @@ const calcularCostoExamen = (examen, rolesMap, sede) => {
 
   return {
     costoPersonal: costoPersonalTotal,
+    costoPersonalExtra,
     costoInsumos,
     costoFijoProrrateado: costoFijoPorUnidad,
     costoTotal: costoDirectoTotal,

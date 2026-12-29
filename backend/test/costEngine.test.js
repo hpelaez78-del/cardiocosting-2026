@@ -40,6 +40,25 @@ test('calcularCostoExamen suma personal, insumos, depreciación y fijo prorratea
   assert.ok(Math.abs(resultado.margenPct - 44) < 0.0001);
 });
 
+test('calcularCostoExamen suma el costo de roles adicionales', () => {
+  const resultado = calcularCostoExamen(
+    {
+      min_medico: 1,
+      min_asis: 1,
+      insumos: 0,
+      cips: 0,
+      tarifa_convenio: 100000,
+      costoPersonalExtra: 25000,
+    },
+    { medico: 1000, asistencial: 500 },
+    { arriendo: 0, servicios: 0, admin: 0, mtto: 0, volumen: 10 }
+  );
+
+  assert.equal(resultado.costoPersonalExtra, 25000);
+  assert.equal(resultado.costoPersonal, 1000 + 500 + 25000);
+  assert.equal(resultado.costoTotal, 1000 + 500 + 25000);
+});
+
 test('calcularCostoExamen deja margenPct en null si la tarifa es cero', () => {
   const resultado = calcularCostoExamen(
     { min_medico: 1, min_asis: 1, insumos: 100, cips: 100, tarifa_convenio: 0 },

@@ -31,6 +31,8 @@ const {
   createExamen,
   updateExamen,
   deleteExamen,
+  obtenerRolesExamen,
+  actualizarRolesExamen,
 } = require('../controllers/examenesController');
 const {
   getInsumos,
@@ -74,6 +76,8 @@ router.post('/simulaciones', adminOFinanzas, guardarSimulacion);
 // Exámenes: catálogo y parámetros de costo. Cambios solo administración.
 router.get('/examenes', getExamenes);
 router.post('/examenes', soloAdmin, createExamen);
+router.get('/examenes/:id/roles', obtenerRolesExamen);
+router.put('/examenes/:id/roles', soloAdmin, actualizarRolesExamen);
 router.put('/examenes/:id', soloAdmin, updateExamen);
 router.delete('/examenes/:id', soloAdmin, deleteExamen);
 

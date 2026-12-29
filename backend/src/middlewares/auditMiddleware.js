@@ -49,14 +49,118 @@ const idDeSolicitud = (req) => {
   return candidato === null || candidato === undefined ? null : String(candidato);
 };
 
+const capturarAntes = async (req) => {
+  if (!['PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    return null;
+  }
+
+  const path = String(req.originalUrl).split('?')[0];
+  const partes = path.split('/').filter(Boolean);
+  const entidad = String(partes[2] || '').toLowerCase();
+  const esRoles = /\/examenes\/[^/]+\/roles\/?$/.test(path);
+
+  if (entidad === 'sedes') {
+    const id = partes[3];
+    if (!id) return null;
+    const result = await pool.query('SELECT * FROM sedes WHERE id = $1;', [id]);
+    return result.rows[0] || null;
+  }
+
+  if (entidad === 'personal') {
+    const id = partes[3];
+    if (!id) return null;
+    const result = await pool.query('SELECT * FROM personal_cargos WHERE id = $1;', [id]);
+    return result.rows[0] || null;
+  }
+
+  if (entidad === 'examenes') {
+    const id = partes[3];
+    if (!id) return null;
+
+    if (esRoles) {
+      const result = await pool.query(
+        `SELECT rol_id, minutos
+         FROM examen_roles_minutos
+         WHERE examen_id = $1
+         ORDER BY rol_id;`,
+        [id]
+      );
+      return { roles: result.rows };
+    }
+
+    const result = await pool.query('SELECT * FROM examenes WHERE id = $1;', [id]);
+    return result.rows[0] || null;
+  }
+
+  if (entidad === 'insumos') {
+    const id = partes[3];
+    if (!id) return null;
+    const result = await pool.query('SELECT * FROM insumos_detalle WHERE id = $1;', [id]);
+    return result.rows[0] || null;
+  }
+
+  if (entidad === 'convenios' && req.method === 'PUT' && /\/tarifa\/?$/.test(path)) {
+    const convenioId = req.body?.convenio_id;
+    const examenId = req.body?.examen_id;
+
+    if (convenioId === undefined || examenId === undefined) {
+      return null;
+    }
+
+    const result = await pool.query(
+      `SELECT *
+       FROM tarifas_convenios
+       WHERE convenio_id = $1 AND examen_id = $2;`,
+      [convenioId, examenId]
+    );
+    return result.rows[0] || null;
+  }
+
+  if (entidad === 'volumenes' && req.method === 'PUT') {
+    const sedeId = partes[4];
+    if (!sedeId) return null;
+
+    const [sede, volumenes] = await Promise.all([
+      pool.query(
+        `SELECT id, nombre, volumen_mensual_esperado
+         FROM sedes
+         WHERE id = $1;`,
+        [sedeId]
+      ),
+      pool.query(
+        `SELECT examen_id, volumen_mes
+         FROM volumenes_sede_examen
+         WHERE sede_id = $1
+         ORDER BY examen_id;`,
+        [sedeId]
+      ),
+    ]);
+
+    return {
+      sede: sede.rows[0] || null,
+      volumenes: volumenes.rows,
+    };
+  }
+
+  return null;
+};
+
 /**
  * Registra en `auditoria` cualquier mutación exitosa de la API (2xx/3xx).
  * El registro se inserta al terminar la respuesta para no bloquear al cliente.
  * No se auditan lecturas.
  */
-const auditarMutaciones = (req, res, next) => {
+const auditarMutaciones = async (req, res, next) => {
   if (!METODOS_AUDITABLES.has(req.method)) {
     return next();
+  }
+
+  if (req.usuario && ['PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    try {
+      res.locals.auditoriaAntes = await capturarAntes(req);
+    } catch (error) {
+      console.error('[AUDITORÍA] No se pudo capturar el estado anterior:', error.message);
+    }
   }
 
   res.on('finish', () => {
@@ -68,6 +172,7 @@ const auditarMutaciones = (req, res, next) => {
       params: req.params || {},
       query: req.query || {},
       body: req.body || {},
+      antes: res.locals.auditoriaAntes ?? null,
     });
 
     pool

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Activity, ShieldCheck, Stethoscope } from 'lucide-react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
@@ -116,6 +117,7 @@ export default function Login() {
                     type="email"
                     required
                     autoComplete="email"
+                    title="Correo electrónico registrado por el administrador del sistema."
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100"
@@ -132,6 +134,7 @@ export default function Login() {
                     type="password"
                     required
                     autoComplete="current-password"
+                    title="Contraseña asignada a tu usuario. Si no la tienes, solicítala al administrador."
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100"
@@ -142,15 +145,22 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={loading}
+                  title="Valida tus credenciales e ingresa al dashboard."
                   className="inline-flex w-full items-center justify-center rounded-2xl bg-lime-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-sky-500 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {loading ? 'Validando credenciales...' : 'Ingresar al dashboard'}
                 </button>
               </form>
 
-              <p className="mt-8 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-500">
-                Solicita tus credenciales al administrador del sistema. No hay usuarios ni contraseñas por defecto.
-              </p>
+              <div className="mt-8 border-t border-slate-200 pt-5">
+                <AyudaPantalla titulo="¿Necesitas ayuda para ingresar?">
+                  <ul className="list-disc space-y-1 pl-5">
+                    <li>Usa el correo y la contraseña asignados por el administrador.</li>
+                    <li>Si no los tienes, solicítalos al administrador del sistema.</li>
+                    <li>No hay usuarios ni contraseñas por defecto.</li>
+                  </ul>
+                </AyudaPantalla>
+              </div>
             </div>
           </div>
         </div>

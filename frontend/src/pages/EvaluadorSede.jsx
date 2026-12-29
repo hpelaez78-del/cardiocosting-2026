@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { useSedeContext } from '../context/SedeContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
 
@@ -85,6 +86,20 @@ export default function EvaluadorSede() {
 
   return (
     <div className="max-w-7xl">
+      <AyudaPantalla titulo="Ayuda · Paso 7: Evaluador">
+        <p>
+          Compara la tarifa del convenio con el costo real de cada examen y su margen. Este es el paso previo a la simulación.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Sede:</strong> sede evaluada. El costo fijo se prorratea según su volumen.</li>
+          <li><strong>Convenio:</strong> tarifa con la que se valora cada examen.</li>
+          <li><strong>Tarifa convenio:</strong> precio acordado para el examen en el convenio seleccionado.</li>
+          <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario.</li>
+          <li><strong>Utilidad:</strong> tarifa menos costo total.</li>
+          <li><strong>Margen %:</strong> utilidad dividida por la tarifa. Un margen negativo indica que la tarifa no cubre el costo.</li>
+        </ul>
+      </AyudaPantalla>
+
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-bold text-slate-900">Evaluación Financiera por Sede</h1>
         <div className="flex flex-wrap items-end gap-3">
@@ -94,6 +109,7 @@ export default function EvaluadorSede() {
               id="evaluador-sede"
               value={selectedSede}
               onChange={(event) => setSelectedSede(event.target.value)}
+              title="Sede evaluada; el costo fijo se prorratea según su volumen."
               className="rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-sm"
             >
               {sedes.map((sede) => (
@@ -110,6 +126,7 @@ export default function EvaluadorSede() {
               id="evaluador-convenio"
               value={selectedConvenioId}
               onChange={(event) => setSelectedConvenioId(event.target.value)}
+              title="Convenio cuya tarifa se compara con el costo real de cada examen."
               className="rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-sm"
             >
               {convenios.length === 0 ? <option value="">Cargando...</option> : null}

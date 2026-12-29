@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
+import AyudaPantalla from '../components/AyudaPantalla';
 import { ROLES } from '../auth/roles';
 import { useAuth } from '../context/AuthContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
@@ -112,6 +113,20 @@ export default function Convenios() {
         <h1 className="text-3xl font-bold text-slate-900">Matriz de Tarifas</h1>
       </div>
 
+      <AyudaPantalla titulo="Ayuda · Paso 5: Convenios">
+        <p>
+          Define los convenios y la tarifa acordada para cada examen. El convenio <strong>General</strong> se crea con las tarifas SOAT de referencia y sirve como base cuando no hay una tarifa negociada.
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Nombre del convenio:</strong> EPS o entidad con la que se negocia; se usa para identificarlo en todo el sistema.</li>
+          <li><strong>Convenio:</strong> selecciona cuál vas a consultar o editar.</li>
+          <li><strong>Tarifa acordada:</strong> valor que paga el convenio por cada examen.</li>
+        </ul>
+        <p>
+          Guarda cada tarifa modificada. La tarifa SOAT de referencia de Exámenes no sobrescribe estos valores. Los roles ADMINISTRADOR y FINANZAS pueden editar tarifas.
+        </p>
+      </AyudaPantalla>
+
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
 
       {!puedeEditar && (
@@ -122,7 +137,7 @@ export default function Convenios() {
 
       {puedeEditar && (
         <form onSubmit={handleCreate} className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:flex-row md:items-center">
-          <input value={newConvenio.nombre_eps} onChange={(event) => setNewConvenio({ nombre_eps: event.target.value })} placeholder="Nombre del convenio" aria-label="Nombre del convenio" className="flex-1 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
+          <input value={newConvenio.nombre_eps} onChange={(event) => setNewConvenio({ nombre_eps: event.target.value })} placeholder="Nombre del convenio" aria-label="Nombre del convenio" title="Nombre de la EPS o entidad del convenio." className="flex-1 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
           <button type="submit" disabled={creating} className="rounded bg-lime-600 px-4 py-2 font-medium text-white disabled:opacity-60">
             {creating ? 'Creando...' : 'Adicionar convenio'}
           </button>
@@ -131,7 +146,7 @@ export default function Convenios() {
 
       <div className="mb-5 flex items-center gap-3">
         <label className="text-sm font-medium text-slate-700" htmlFor="convenio-select">Convenio</label>
-        <select id="convenio-select" value={selectedConvenioId} onChange={(event) => setSelectedConvenioId(event.target.value)} className="rounded border border-slate-200 bg-white p-2 text-slate-800 shadow-sm">
+        <select id="convenio-select" value={selectedConvenioId} onChange={(event) => setSelectedConvenioId(event.target.value)} title="Convenio que se consulta o edita." className="rounded border border-slate-200 bg-white p-2 text-slate-800 shadow-sm">
           {convenios.map((item) => (
             <option key={item.id} value={item.id}>{item.nombre_eps}</option>
           ))}
@@ -156,6 +171,7 @@ export default function Convenios() {
                 <td className="p-3">
                   <input
                     aria-label={`Tarifa de ${item.examen}`}
+                    title="Valor que paga el convenio por este examen."
                     disabled={!puedeEditar}
                     value={item.tarifa_acordada ?? 0}
                     onChange={(event) => handleTarifaChange(index, event.target.value)}

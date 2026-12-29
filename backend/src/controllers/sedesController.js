@@ -84,6 +84,9 @@ const updateSede = async (req, res) => {
   const body = req.body || {};
 
   try {
+    const nombre = body.nombre === undefined
+      ? null
+      : validarTexto(body.nombre, { campo: 'El nombre de la sede', max: 100 });
     const arriendo = validarNumero(body.arriendo, { campo: 'El arriendo' });
     const servicios = validarNumero(body.servicios, { campo: 'Los servicios públicos' });
     const admin = validarNumero(body.admin, { campo: 'La nómina administrativa' });
@@ -91,13 +94,14 @@ const updateSede = async (req, res) => {
 
     const result = await pool.query(
       `UPDATE sedes
-       SET arriendo_mensual = $1,
-           servicios_publicos = $2,
-           nomina_admin = $3,
-           mantenimiento_otros = $4
-       WHERE id = $5
+       SET nombre = COALESCE($1, nombre),
+           arriendo_mensual = $2,
+           servicios_publicos = $3,
+           nomina_admin = $4,
+           mantenimiento_otros = $5
+       WHERE id = $6
        RETURNING ${SELECT_SEDE};`,
-      [arriendo, servicios, admin, mtto, id]
+      [nombre, arriendo, servicios, admin, mtto, id]
     );
 
     if (result.rowCount === 0) {

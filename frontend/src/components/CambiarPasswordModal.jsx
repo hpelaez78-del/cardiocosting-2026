@@ -85,6 +85,7 @@ export default function CambiarPasswordModal({ onClose }) {
               type="password"
               required
               autoComplete="current-password"
+              title="Contraseña que usas actualmente para ingresar."
               value={actual}
               onChange={(event) => setActual(event.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"
@@ -99,6 +100,7 @@ export default function CambiarPasswordModal({ onClose }) {
               required
               autoComplete="new-password"
               minLength={10}
+              title="Nueva contraseña: mínimo 10 caracteres, con letras y números."
               value={nueva}
               onChange={(event) => setNueva(event.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"
@@ -113,6 +115,7 @@ export default function CambiarPasswordModal({ onClose }) {
               type="password"
               required
               autoComplete="new-password"
+              title="Repite la nueva contraseña exactamente."
               value={confirmar}
               onChange={(event) => setConfirmar(event.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"

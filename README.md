@@ -35,7 +35,7 @@ npm run migrate
 
 Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen, `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede y `005_configuracion.sql` crea las tablas de permisos, permisos por rol y fórmulas de costos.
 
-El backend también aplica automáticamente las migraciones pendientes al iniciar, tanto en local como en Render. Si una migración falla, el arranque se detiene para no servir una versión inconsistente.
+El backend también aplica automáticamente las migraciones pendientes al iniciar, tanto en local como en Render o Fly.io. Si una migración falla, el arranque se detiene para no servir una versión inconsistente.
 
 ## Configuración del backend
 
@@ -53,6 +53,7 @@ Edita `backend/.env` y completa:
   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
   ```
 - `FRONTEND_URL` con la URL desde la que se abre el frontend. Por defecto `http://localhost:5175`.
+- Para PostgreSQL administrado (Neon, Supabase, etc.) puedes usar `DATABASE_URL` en lugar de `DB_HOST`/`DB_USER`/`DB_PASSWORD`/`DB_NAME`; si la URL incluye `sslmode=require`, SSL se activa automáticamente. También puedes forzarlo con `DB_SSL=true`.
 - `HOST`: déjalo en `127.0.0.1` para uso local. Si no se define (por ejemplo en Render), el servidor escucha en `0.0.0.0`. Usa `0.0.0.0` también si necesitas acceso desde otros equipos de la red.
 
 No hay usuarios ni contraseñas por defecto. Crea el primer usuario:
@@ -98,15 +99,35 @@ El backend detecta `frontend/dist/index.html` y sirve la SPA en `http://127.0.0.
 
 No uses `npm run dev` del frontend para producción.
 
-### Despliegue en Render
+## Despliegue en la nube
+
+### Opción sin costo: Render Free + Neon
+
+Arquitectura:
+
+- **Frontend:** Vercel, carpeta `frontend/`.
+- **Backend:** Render, servicio Web Service gratuito con Root Directory `backend`.
+- **Base de datos:** Neon PostgreSQL (sin el vencimiento de 30 días de Render Postgres), conectada con `DATABASE_URL`.
+- **Código:** GitHub, rama `main`.
+
+Configuración de Render:
 
 - Root Directory: `backend`.
 - Build Command: `npm install`.
 - Start Command: `npm start`.
-- Variables mínimas: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_PORT`, `JWT_SECRET` y `FRONTEND_URL` (si el frontend está en otro dominio).
-- No definas `HOST=127.0.0.1` en Render. Si no defines `HOST`, el servidor usa `0.0.0.0`; también puedes definir explícitamente `HOST=0.0.0.0`.
-- El backend expone `GET /health` para monitoreo.
-- Al iniciar, aplica automáticamente las migraciones pendientes contra la base configurada.
+- Variables mínimas: `DATABASE_URL` (conexión directa de Neon, sin `-pooler`), `JWT_SECRET` y `FRONTEND_URL`.
+- No definas `HOST=127.0.0.1`. Si `HOST` no está definido, el servidor usa `0.0.0.0`.
+- El backend expone `GET /health` y aplica migraciones pendientes al iniciar.
+
+En Vercel, la variable `VITE_API_URL` debe apuntar a la URL pública de Render, terminando en `/api/v1`.
+
+Limitación del plan gratuito de Render: el backend se duerme tras 15 minutos sin tráfico y tarda alrededor de un minuto en despertar; la base en Neon no se elimina a los 30 días. Para un sistema de clínica, configura respaldos periódicos.
+
+### Opción con tarjeta: Vercel + Fly.io + Neon
+
+Fly.io requiere agregar una tarjeta para el plan Free de US$5 de uso mensual. El proyecto incluye `Dockerfile` y `fly.toml` listos para esa opción.
+
+Instrucciones completas, variables, importación de datos y comandos: [docs/despliegue-fly-neon.md](docs/despliegue-fly-neon.md).
 
 ## Acceso desde otros equipos de la red local (opcional)
 

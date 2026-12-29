@@ -11,6 +11,7 @@ coverage/
 
 # Respaldos y datos locales
 /backup.sql
+/basededatos.sql
 /backups/
 /.private/
 *.sql.gz

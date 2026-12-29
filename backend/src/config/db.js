@@ -2,7 +2,9 @@ const { Pool } = require('pg');
 const { insertarTarifasReferencia } = require('../services/tarifasService');
 require('dotenv').config();
 
-const required = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'];
+const databaseUrl = process.env.DATABASE_URL;
+const usandoDatabaseUrl = Boolean(databaseUrl);
+const required = usandoDatabaseUrl ? [] : ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'];
 const missing = required.filter((variable) => !process.env[variable]);
 
 if (missing.length > 0) {
@@ -10,16 +12,45 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+const sslSolicitado =
+  process.env.DB_SSL === 'true' ||
+  (process.env.DB_SSL !== 'false' && /sslmode=require/i.test(databaseUrl || ''));
+
+const poolConfig = usandoDatabaseUrl
+  ? { connectionString: databaseUrl }
+  : {
+      host: process.env.DB_HOST,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+      port: parseInt(process.env.DB_PORT, 10) || 5432,
+    };
+
+if (sslSolicitado) {
+  poolConfig.ssl = { rejectUnauthorized: false };
+}
+
+const nombreBase = usandoDatabaseUrl
+  ? (() => {
+      try {
+        const nombre = decodeURIComponent(new URL(databaseUrl).pathname.replace(/^\/+/, ''));
+        return nombre || 'DATABASE_URL';
+      } catch {
+        return 'DATABASE_URL';
+      }
+    })()
+  : process.env.DB_NAME;
+
 const pool = new Pool({
-  host: process.env.DB_HOST,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
-  port: parseInt(process.env.DB_PORT, 10) || 5432,
+  ...poolConfig,
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
 });
+
+console.log(
+  `[DB] Pool configurado con ${usandoDatabaseUrl ? 'DATABASE_URL' : 'DB_*'}${sslSolicitado ? ' y SSL' : ''}.`
+);
 
 pool.on('error', (err) => {
   console.error('[DB] Error inesperado en cliente del pool:', err.message);
@@ -78,7 +109,7 @@ const ensureDefaultConvenio = async () => {
 
 pool.connect()
   .then((client) => {
-    console.log(`[DB] Conexión a PostgreSQL (${process.env.DB_NAME}) establecida correctamente.`);
+    console.log(`[DB] Conexión a PostgreSQL (${nombreBase}) establecida correctamente.`);
     client.release();
   })
   .catch((err) => {

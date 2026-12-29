@@ -1,0 +1,134 @@
+const pool = require('../config/db');
+const {
+  calcularCostoMinuto,
+  calcularCostoExamen,
+} = require('../services/costEngine');
+const { resolverConvenio } = require('../services/convenioService');
+const { obtenerMapaTarifas } = require('../services/tarifasService');
+const {
+  obtenerVolumenesExplicitos,
+  aplicarVolumenesSede,
+} = require('../services/volumenesService');
+const { responderError } = require('../utils/httpErrors');
+
+const evaluarSede = async (req, res) => {
+  const { sedeId } = req.params;
+  const convenioParam = req.query.convenioId ?? req.query.convenio ?? null;
+
+  try {
+    const sedeRes = await pool.query(
+      `SELECT
+         id,
+         nombre,
+         arriendo_mensual AS arriendo,
+         servicios_publicos AS servicios,
+         nomina_admin AS admin,
+         mantenimiento_otros AS mtto,
+         volumen_mensual_esperado AS volumen
+       FROM sedes
+       WHERE id = $1;`,
+      [sedeId]
+    );
+
+    if (sedeRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Sede no encontrada' });
+    }
+
+    const sede = sedeRes.rows[0];
+    const convenio = await resolverConvenio(convenioParam);
+    const tarifaConvenioMap = await obtenerMapaTarifas(pool, convenio?.id ?? null);
+
+    const rolesRes = await pool.query(`
+      SELECT
+        id,
+        cargo AS nombre,
+        sueldo_base,
+        porcentaje_provisiones AS prov_pct,
+        horas_mes
+      FROM personal_cargos;
+    `);
+
+    const rolesMap = {};
+    rolesRes.rows.forEach((rol) => {
+      const claveRol = String(rol.id || rol.nombre || '').toLowerCase();
+      rolesMap[claveRol] = calcularCostoMinuto(
+        Number(rol.sueldo_base) || 0,
+        Number(rol.prov_pct) || 0,
+        Number(rol.horas_mes) || 0
+      );
+    });
+
+    const examenesRes = await pool.query(`
+      SELECT
+        e.id,
+        e.codigo_cups,
+        e.nombre,
+        e.minutos_medico AS min_medico,
+        e.minutos_asistencial AS min_asis,
+        COALESCE(i.costo_insumos_detalle, e.costo_insumos_directos, 0) AS insumos,
+        e.costo_depreciacion_equipos AS cips,
+        e.tarifa_soat_referencia AS tarifa_convenio,
+        e.volumen_mes_proyectado AS vol_mes
+      FROM examenes e
+      LEFT JOIN (
+        SELECT examen_id, SUM(cantidad * valor_unitario) AS costo_insumos_detalle
+        FROM insumos_detalle
+        GROUP BY examen_id
+      ) i ON i.examen_id = e.id
+      ORDER BY e.id ASC;
+    `);
+
+    // Si la sede tiene volúmenes explícitos por examen se usan; si no, se
+    // reparte su volumen mensual según el mix global de exámenes.
+    const explicitos = await obtenerVolumenesExplicitos(pool, sede.id);
+    const { filas: examenes, total } = aplicarVolumenesSede(
+      examenesRes.rows,
+      explicitos,
+      Number(sede.volumen) || 0
+    );
+
+    const volumenEfectivo = total > 0 ? total : Number(sede.volumen) || 1;
+    sede.volumen = volumenEfectivo;
+
+    const evaluacion = examenes.map((examen) => {
+      const tarifaConvenio = Number(
+        tarifaConvenioMap[String(examen.id)] ??
+          examen.tarifa_convenio ??
+          examen.tarifa_soat_referencia ??
+          0
+      ) || 0;
+
+      const calculo = calcularCostoExamen(
+        { ...examen, tarifa_convenio: tarifaConvenio },
+        rolesMap,
+        sede
+      );
+
+      return {
+        ...examen,
+        examenId: examen.id,
+        nombre: examen.nombre || `Examen #${examen.id}`,
+        tarifaConvenio,
+        tarifa_convenio: tarifaConvenio,
+        ...calculo,
+      };
+    });
+
+    return res.json({
+      sedeId: sede.id,
+      nombreSede: sede.nombre || `Sede #${sede.id}`,
+      convenioId: convenio?.id ?? null,
+      convenioNombre: convenio?.nombre_eps ?? null,
+      volumenTotal: volumenEfectivo,
+      costosMinuto: {
+        medico: rolesMap.medico ?? 0,
+        asistencial: rolesMap.asistencial ?? 0,
+      },
+      evaluacion,
+    });
+  } catch (error) {
+    return responderError(res, error, 'evaluarSede');
+  }
+};
+
+module.exports = { evaluarSede };

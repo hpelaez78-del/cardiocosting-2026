@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useState } from 'react';
+import api from '../api/axiosConfig';
+import { ROLES } from '../auth/roles';
+import { useAuth } from '../context/AuthContext';
+import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
+
+export default function Convenios() {
+  const [convenios, setConvenios] = useState([]);
+  const [selectedConvenioId, setSelectedConvenioId] = useConvenioSeleccionado();
+  const [tarifas, setTarifas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [newConvenio, setNewConvenio] = useState({ nombre_eps: '' });
+  const [creating, setCreating] = useState(false);
+  const { puede } = useAuth();
+  const puedeEditar = puede(ROLES.ADMINISTRADOR, ROLES.FINANZAS);
+
+  const fetchConvenios = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const res = await api.get('/convenios');
+      const items = Array.isArray(res?.data) ? res.data : [];
+      setConvenios(items);
+      setSelectedConvenioId((actual) => {
+        if (actual && items.some((item) => String(item.id) === String(actual))) {
+          return actual;
+        }
+
+        return items[0] ? String(items[0].id) : '';
+      });
+      setError('');
+    } catch (err) {
+      setError(err?.response?.data?.error || 'No se pudieron cargar los convenios.');
+    } finally {
+      setLoading(false);
+    }
+  }, [setSelectedConvenioId]);
+
+  const fetchTarifas = async (convenioId) => {
+    if (!convenioId) return;
+
+    try {
+      const res = await api.get(`/convenios/${convenioId}/tarifas`);
+      setTarifas(Array.isArray(res?.data) ? res.data : []);
+    } catch (err) {
+      setError(err?.response?.data?.error || 'No se pudieron cargar las tarifas.');
+    }
+  };
+
+  useEffect(() => {
+    fetchConvenios();
+  }, [fetchConvenios]);
+
+  useEffect(() => {
+    if (selectedConvenioId) {
+      fetchTarifas(selectedConvenioId);
+    }
+  }, [selectedConvenioId]);
+
+  const handleCreate = async (event) => {
+    event.preventDefault();
+    setCreating(true);
+    setError('');
+
+    try {
+      const res = await api.post('/convenios', { nombre_eps: newConvenio.nombre_eps });
+      const nuevoId = res?.data?.data?.id ?? res?.data?.id;
+      if (nuevoId) {
+        setSelectedConvenioId(String(nuevoId));
+      }
+      setNewConvenio({ nombre_eps: '' });
+      await fetchConvenios();
+    } catch (err) {
+      setError(err?.response?.data?.error || 'No se pudo crear el convenio.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleTarifaChange = (index, value) => {
+    setTarifas((current) =>
+      current.map((item, idx) => (idx === index ? { ...item, tarifa_acordada: value } : item))
+    );
+  };
+
+  const handleSave = async (tarifa) => {
+    setSaving(true);
+    setError('');
+
+    try {
+      await api.put('/convenios/tarifa', {
+        convenio_id: Number(selectedConvenioId),
+        examen_id: tarifa.examen_id,
+        nueva_tarifa: Number(tarifa.tarifa_acordada) || 0,
+      });
+      await fetchTarifas(selectedConvenioId);
+    } catch (err) {
+      setError(err?.response?.data?.error || 'No se pudo guardar la tarifa.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="max-w-6xl text-slate-600">Cargando convenios...</div>;
+
+  return (
+    <div className="max-w-6xl">
+      <div className="mb-6">
+        <p className="text-sm uppercase tracking-[0.2em] text-amber-400">Convenios</p>
+        <h1 className="text-3xl font-bold text-slate-900">Matriz de Tarifas</h1>
+      </div>
+
+      {error && <div className="mb-4 rounded border border-rose-900 bg-rose-950/40 p-3 text-sm text-rose-200">{error}</div>}
+
+      {!puedeEditar && (
+        <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+          Tu rol solo permite consultar las tarifas de convenios.
+        </div>
+      )}
+
+      {puedeEditar && (
+        <form onSubmit={handleCreate} className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:flex-row md:items-center">
+          <input value={newConvenio.nombre_eps} onChange={(event) => setNewConvenio({ nombre_eps: event.target.value })} placeholder="Nombre del convenio" aria-label="Nombre del convenio" className="flex-1 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
+          <button type="submit" disabled={creating} className="rounded bg-amber-500 px-4 py-2 font-medium text-slate-950 disabled:opacity-60">
+            {creating ? 'Creando...' : 'Adicionar convenio'}
+          </button>
+        </form>
+      )}
+
+      <div className="mb-5 flex items-center gap-3">
+        <label className="text-sm font-medium text-slate-700" htmlFor="convenio-select">Convenio</label>
+        <select id="convenio-select" value={selectedConvenioId} onChange={(event) => setSelectedConvenioId(event.target.value)} className="rounded border border-slate-600 bg-slate-800 p-2 text-white">
+          {convenios.map((item) => (
+            <option key={item.id} value={item.id}>{item.nombre_eps}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-700 bg-slate-800">
+        <table className="min-w-full text-left text-sm">
+          <thead className="bg-slate-900 text-slate-300">
+            <tr>
+              <th className="p-3">Examen</th>
+              <th className="p-3">Código</th>
+              <th className="p-3">Tarifa acordada</th>
+              {puedeEditar && <th className="p-3">Guardar</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {tarifas.map((item, index) => (
+              <tr key={item.id ?? `${item.examen_id}-${index}`} className="border-t border-slate-700">
+                <td className="p-3 text-white">{item.examen}</td>
+                <td className="p-3 text-slate-300">{item.codigo_cups || '-'}</td>
+                <td className="p-3">
+                  <input
+                    aria-label={`Tarifa de ${item.examen}`}
+                    disabled={!puedeEditar}
+                    value={item.tarifa_acordada ?? 0}
+                    onChange={(event) => handleTarifaChange(index, event.target.value)}
+                    className="w-40 rounded border border-slate-600 bg-slate-900 p-2 text-white disabled:cursor-not-allowed disabled:opacity-70"
+                  />
+                </td>
+                {puedeEditar && (
+                  <td className="p-3">
+                    <button disabled={saving} onClick={() => handleSave(item)} className="rounded bg-amber-500 px-3 py-2 font-medium text-slate-950 disabled:opacity-60">
+                      {saving ? 'Guardando...' : 'Guardar'}
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

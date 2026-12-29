@@ -1,0 +1,29 @@
+# Dependencias y builds
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+
+# Respaldos y datos locales
+/backup.sql
+/backups/
+/.private/
+*.sql.gz
+
+# Python (entorno heredado) y herramientas
+.venv/
+__pycache__/
+*.pyc
+
+# Logs, editores y sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

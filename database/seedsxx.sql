@@ -1,0 +1,89 @@
+-- Datos iniciales de CardioCosting.
+-- Idempotente: puede ejecutarse varias veces sin duplicar catálogos ni tarifas.
+-- Los usuarios NO se crean aquí. Usa: npm run create-user -- --email ... --password ...
+BEGIN;
+
+-- Carga de Roles del Sistema
+INSERT INTO roles (id, nombre, descripcion) VALUES
+(1, 'ADMINISTRADOR', 'Acceso total y parametrización de costos fijos y nómina'),
+(2, 'FINANZAS', 'Gestión de tarifas, convenios y simulación de escenarios'),
+(3, 'COORDINADOR_SEDE', 'Ingreso y consulta de volúmenes de atención por sede')
+ON CONFLICT (id) DO NOTHING;
+
+-- Alinear la secuencia de roles con los ids cargados explícitamente.
+SELECT setval(
+  pg_get_serial_sequence('roles', 'id'),
+  COALESCE((SELECT MAX(id) FROM roles), 1),
+  (SELECT COUNT(*) > 0 FROM roles)
+);
+
+-- Carga de Sedes
+INSERT INTO sedes (id, nombre, arriendo_mensual, servicios_publicos, nomina_admin, mantenimiento_otros, volumen_mensual_esperado) VALUES
+('ibague', 'Ibagué (Principal)', 12800000, 4200000, 26483678, 4905436, 2500),
+('espinal', 'Espinal', 2500000, 850000, 14300675, 2500000, 600),
+('honda', 'Honda', 1800000, 600000, 13004419, 1500000, 400),
+('chaparral', 'Chaparral', 1500000, 500000, 3630623, 1000000, 258)
+ON CONFLICT (id) DO NOTHING;
+
+-- Carga de Personal y Provisiones de Ley
+INSERT INTO personal_cargos (id, cargo, sueldo_base, porcentaje_provisiones, horas_mes) VALUES
+('medico', 'Médico Cardiólogo', 8500000, 52.00, 160),
+('asistencial', 'Enfermera / Asistencial', 1300000, 52.00, 192)
+ON CONFLICT (id) DO NOTHING;
+
+-- Carga del Catálogo de Exámenes
+INSERT INTO examenes (id, codigo_cups, nombre, minutos_medico, minutos_asistencial, costo_insumos_directos, costo_depreciacion_equipos, tarifa_soat_referencia, volumen_mes_proyectado) VALUES
+('till_test', '895101', 'TILL TEST', 22, 69, 6275, 7770, 185000, 20),
+('eco_estres', '881201', 'ECO ESTRÉS', 63, 197, 26714, 15231, 310000, 60),
+('eco_te', '881203', 'ECO TE', 42, 130, 3122, 26543, 220000, 20),
+('eco_tt', '881202', 'ECO TT', 32, 100, 720, 4413, 165000, 700),
+('holter_ritmo', '895102', 'HOLTER RITMO', 12, 37, 2559, 971, 130000, 320),
+('mapa', '895103', 'MAPA (Holter Presión)', 15, 20, 1207, 4256, 125000, 100),
+('p_esfuerzo', '895001', 'PRUEBA ESFUERZO', 16, 50, 5018, 5874, 95000, 96),
+('consulta', '890201', 'CONSULTA ESPECIALISTA', 9, 28, 650, 487, 45000, 720),
+('rehabilitacion', '931001', 'REHABILITACIÓN CARDIACA', 4, 11, 2634, 5317, 320000, 472),
+('ekg', '895100', 'EKG ELECTROCARDIOGRAMA', 1, 2.5, 728, 288, 18000, 1160)
+ON CONFLICT (id) DO NOTHING;
+
+-- Carga del Desglose de Insumos (Ficha Técnica MAPA)
+INSERT INTO insumos_detalle (examen_id, nombre_insumo, cantidad, valor_unitario)
+SELECT v.examen_id, v.nombre_insumo, v.cantidad, v.valor_unitario
+FROM (VALUES
+  ('mapa', 'Pilas Alcalinas AA', 2, 3500.00),
+  ('mapa', 'Cinta Quirúrgica / Fixomull', 1, 1207.00),
+  ('mapa', 'Fundas protectoras brazalete', 1, 1500.00)
+) AS v(examen_id, nombre_insumo, cantidad, valor_unitario)
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM insumos_detalle i
+  WHERE i.examen_id = v.examen_id AND i.nombre_insumo = v.nombre_insumo
+);
+
+-- Carga de Convenio EPS con tarifas congeladas
+INSERT INTO convenios (nombre_eps, fecha_ultimo_reajuste)
+SELECT 'EPS Sanitas / Nueva EPS (Convenio Marco)', DATE '2019-01-15'
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM convenios
+  WHERE LOWER(TRIM(nombre_eps)) = LOWER('EPS Sanitas / Nueva EPS (Convenio Marco)')
+);
+
+INSERT INTO tarifas_convenios (convenio_id, examen_id, tarifa_acordada)
+SELECT c.id, v.examen_id, v.tarifa
+FROM convenios c
+CROSS JOIN (VALUES
+  ('till_test', 134901),
+  ('eco_estres', 231482),
+  ('eco_te', 157244),
+  ('eco_tt', 123695),
+  ('holter_ritmo', 92720),
+  ('mapa', 92720),
+  ('p_esfuerzo', 57460),
+  ('consulta', 22750),
+  ('rehabilitacion', 265200),
+  ('ekg', 10192)
+) AS v(examen_id, tarifa)
+WHERE LOWER(TRIM(c.nombre_eps)) = LOWER('EPS Sanitas / Nueva EPS (Convenio Marco)')
+ON CONFLICT (convenio_id, examen_id) DO NOTHING;
+
+COMMIT;

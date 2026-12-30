@@ -84,7 +84,7 @@ export default function ConfiguracionFormulas() {
           <li><strong>Operadores:</strong> <code>+ - * / ^ %</code> y paréntesis.</li>
           <li><strong>Funciones:</strong> <code>min</code>, <code>max</code>, <code>abs</code>, <code>floor</code>, <code>ceil</code> y <code>round</code>.</li>
           <li><strong>Variables:</strong> cada fórmula muestra las suyas; no se permiten variables externas ni código JavaScript.</li>
-          <li><strong>Personal directo y honorarios:</strong> <code>costo_personal</code> recibe los totales de ambos tipos. <code>costo_minuto</code> se calcula por rol; para honorarios normalmente se usa 0% de provisiones.</li>
+          <li><strong>Personal directo y honorarios:</strong> <code>costo_personal</code> combina <code>costo_minutos_directos</code> y <code>costo_honorarios_fijos</code>. El personal directo usa <code>costo_minuto</code>; los honorarios tienen un costo fijo configurado por examen.</li>
           <li><strong>Seguridad:</strong> si una expresión guardada falla al ejecutarse, el sistema usa la fórmula por defecto y deja el cálculo operativo.</li>
         </ul>
         <p>

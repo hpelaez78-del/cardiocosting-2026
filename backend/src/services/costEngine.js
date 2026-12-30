@@ -42,9 +42,6 @@ const calcularCostoExamen = (examen, rolesMap, sede, formulas = {}) => {
   const extraDirecto = examen.costoPersonalExtraDirecto !== undefined && examen.costoPersonalExtraDirecto !== null
     ? Number(examen.costoPersonalExtraDirecto) || 0
     : costoPersonalExtra;
-  const extraHonorarios = examen.costoPersonalExtraHonorarios !== undefined && examen.costoPersonalExtraHonorarios !== null
-    ? Number(examen.costoPersonalExtraHonorarios) || 0
-    : 0;
   const costoPersonalDirecto = tienePersonalDirecto
     ? Number(examen.costoPersonalDirecto) || 0
     : costoBasePersonal + costoPersonalExtra;
@@ -63,9 +60,8 @@ const calcularCostoExamen = (examen, rolesMap, sede, formulas = {}) => {
       costo_minutos_medico: costoBaseMedico,
       costo_minutos_asistencial: costoBaseAsistencial,
       costo_minutos_roles_directos: extraDirecto,
-      costo_minutos_roles_honorarios: extraHonorarios,
       costo_minutos_directos: costoPersonalDirecto,
-      costo_minutos_honorarios: costoPersonalHonorarios,
+      costo_honorarios_fijos: costoPersonalHonorarios,
     },
     formulas
   );

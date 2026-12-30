@@ -101,7 +101,8 @@ export default function EvaluadorSede() {
           <li><strong>Tarifa convenio:</strong> precio acordado para el examen en el convenio seleccionado.</li>
           <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario, incluidos los costos fijos adicionales de la sede.</li>
           <li><strong>Desglose:</strong> pulsa <strong>Desglose</strong> en un examen para ver personal directo, honorarios, insumos, depreciación, costo fijo y el detalle de los roles que aportan minutos.</li>
-          <li><strong>Personal:</strong> el costo de personal suma el personal directo (nómina) y el personal por honorarios. Ambos se cargan en Personal y se asignan por minutos en Exámenes.</li>
+          <li><strong>Personal directo:</strong> se cargan en Personal con sueldo, provisiones y horas, y se asignan por minutos en Exámenes.</li>
+          <li><strong>Personal por honorarios:</strong> se carga en Personal y su costo es un valor fijo por examen, que se define en Exámenes → Honorarios fijos.</li>
           <li><strong>Utilidad:</strong> tarifa menos costo total.</li>
           <li><strong>Margen %:</strong> utilidad dividida por la tarifa. Un margen negativo indica que la tarifa no cubre el costo.</li>
         </ul>
@@ -206,8 +207,8 @@ export default function EvaluadorSede() {
                         <td colSpan={5} className="p-4">
                           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                             {[
-                              { label: 'Personal directo', value: item.costoPersonalDirecto, help: 'Nómina: sueldo, provisiones y horas.' },
-                              { label: 'Personal honorarios', value: item.costoPersonalHonorarios, help: 'Contratistas: honorarios y horas de dedicación.' },
+                              { label: 'Personal directo', value: item.costoPersonalDirecto, help: 'Nómina: sueldo, provisiones y minutos.' },
+                              { label: 'Honorarios fijos', value: item.costoPersonalHonorarios, help: 'Costo fijo por examen, sin minutos.' },
                               { label: 'Insumos', value: item.costoInsumos, help: 'Insumos detallados o costo directo de insumos.' },
                               { label: 'Depreciación', value: item.costoDepreciacion, help: 'Depreciación de equipos por uso en el examen.' },
                               { label: 'Costo fijo unitario', value: item.costoFijoProrrateado, help: 'Costos fijos de la sede divididos entre el volumen.' },
@@ -223,11 +224,11 @@ export default function EvaluadorSede() {
                           <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                               <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Detalle de personal</span>
-                              <span className="text-xs text-slate-500">{detallePersonal.length} role(s) con minutos</span>
+                              <span className="text-xs text-slate-500">{detallePersonal.length} componente(s) de personal</span>
                             </div>
 
                             {detallePersonal.length === 0 ? (
-                              <p className="text-xs text-slate-500">Este examen no tiene minutos de personal adicional configurados.</p>
+                              <p className="text-xs text-slate-500">Este examen no tiene personal directo ni honorarios configurados.</p>
                             ) : (
                               <div className="overflow-x-auto">
                                 <table className="min-w-full text-left text-xs text-slate-600">
@@ -237,6 +238,7 @@ export default function EvaluadorSede() {
                                       <th className="py-2 pr-3">Tipo</th>
                                       <th className="py-2 pr-3 text-right">Minutos</th>
                                       <th className="py-2 pr-3 text-right">Costo/min</th>
+                                      <th className="py-2 pr-3 text-right">Costo fijo</th>
                                       <th className="py-2 text-right">Costo</th>
                                     </tr>
                                   </thead>
@@ -249,8 +251,17 @@ export default function EvaluadorSede() {
                                             {rol.tipoVinculacion === 'honorarios' ? 'Honorarios' : 'Directo'}
                                           </span>
                                         </td>
-                                        <td className="py-2 pr-3 text-right">{Number(rol.minutos || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 })}</td>
-                                        <td className="py-2 pr-3 text-right">{formatCOP(rol.costoMinuto)}</td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {rol.tipoVinculacion === 'honorarios'
+                                            ? '—'
+                                            : Number(rol.minutos || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 })}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {rol.tipoVinculacion === 'honorarios' ? '—' : formatCOP(rol.costoMinuto)}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {rol.tipoVinculacion === 'honorarios' ? formatCOP(rol.costoFijo) : '—'}
+                                        </td>
                                         <td className="py-2 text-right font-semibold text-slate-700">{formatCOP(rol.costo)}</td>
                                       </tr>
                                     ))}

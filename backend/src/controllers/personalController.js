@@ -16,6 +16,14 @@ const SELECT_ROL = `
 
 const agregarCostos = (roles, formulas) =>
   roles.map((rol) => {
+    if (String(rol.tipo_vinculacion || '').toLowerCase() === 'honorarios') {
+      return {
+        ...rol,
+        costo_minuto: null,
+        costo_hora: null,
+      };
+    }
+
     const costoMinuto = calcularCostoMinuto(
       Number(rol.sueldo_base) || 0,
       Number(rol.prov_pct) || 0,

@@ -46,7 +46,7 @@ ON CONFLICT (clave) DO NOTHING;
 -- Fórmulas de costos por defecto.
 INSERT INTO config_formulas (clave, expresion) VALUES
 ('costo_minuto', 'sueldo_base * (1 + provisiones_pct / 100) / horas_mes / 60'),
-('costo_personal', 'costo_minutos_directos + costo_minutos_honorarios'),
+('costo_personal', 'costo_minutos_directos + costo_honorarios_fijos'),
 ('costo_insumos', 'tiene_detalle * insumos_detalle + (1 - tiene_detalle) * insumos_directos'),
 ('costo_fijo_unitario', 'costos_fijos / volumen'),
 ('costo_total', 'costo_personal + costo_insumos + depreciacion + costo_fijo_unitario'),

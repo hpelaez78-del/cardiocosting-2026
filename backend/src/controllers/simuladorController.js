@@ -12,6 +12,7 @@ const {
 } = require('../services/volumenesService');
 const {
   obtenerMapaMinutosRoles,
+  obtenerMapaHonorarios,
   construirDetallePersonal,
 } = require('../services/rolesExtraService');
 const { obtenerFormulas } = require('../services/formulaService');
@@ -156,6 +157,7 @@ const simularEscenario = async (req, res) => {
     const explicitos = await obtenerVolumenesExplicitos(pool, sedeBase.id);
     const examenesConPesos = construirPesosVolumen(examenesRes.rows, explicitos);
     const minutosRolesMap = await obtenerMapaMinutosRoles(pool);
+    const honorariosMap = await obtenerMapaHonorarios(pool);
 
     const examenesConVolumen = distribuirVolumenSedeEntero(
       examenesConPesos,
@@ -196,6 +198,7 @@ const simularEscenario = async (req, res) => {
         rolesMap,
         rolesInfo,
         minutosRoles: minutosRolesMap.get(String(examen.id)),
+        honorariosFijos: honorariosMap.get(String(examen.id)),
       });
 
       const calculo = calcularCostoExamen(

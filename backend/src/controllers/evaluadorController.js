@@ -11,6 +11,7 @@ const {
 } = require('../services/volumenesService');
 const {
   obtenerMapaMinutosRoles,
+  obtenerMapaHonorarios,
   construirDetallePersonal,
 } = require('../services/rolesExtraService');
 const { obtenerFormulas } = require('../services/formulaService');
@@ -77,6 +78,7 @@ const evaluarSede = async (req, res) => {
     });
 
     const minutosRolesMap = await obtenerMapaMinutosRoles(pool);
+    const honorariosMap = await obtenerMapaHonorarios(pool);
 
     const examenesRes = await pool.query(`
       SELECT
@@ -126,6 +128,7 @@ const evaluarSede = async (req, res) => {
         rolesMap,
         rolesInfo,
         minutosRoles: minutosRolesMap.get(String(examen.id)),
+        honorariosFijos: honorariosMap.get(String(examen.id)),
       });
 
       const calculo = calcularCostoExamen(

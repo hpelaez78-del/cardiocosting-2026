@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS simulaciones_historial CASCADE;
 DROP TABLE IF EXISTS tarifas_convenios CASCADE;
 DROP TABLE IF EXISTS convenios CASCADE;
 DROP TABLE IF EXISTS volumenes_sede_examen CASCADE;
+DROP TABLE IF EXISTS examen_honorarios CASCADE;
 DROP TABLE IF EXISTS examen_roles_minutos CASCADE;
 DROP TABLE IF EXISTS insumos_detalle CASCADE;
 DROP TABLE IF EXISTS examenes CASCADE;
@@ -115,11 +116,20 @@ CREATE TABLE insumos_detalle (
     valor_unitario NUMERIC(12,2) NOT NULL
 );
 
--- 5a. Minutos de roles adicionales por examen (los roles medico/asistencial usan las columnas base).
+-- 5a. Minutos de roles directos adicionales por examen (los roles medico/asistencial usan las columnas base).
 CREATE TABLE examen_roles_minutos (
     examen_id VARCHAR(50) NOT NULL REFERENCES examenes(id) ON DELETE CASCADE,
     rol_id VARCHAR(50) NOT NULL REFERENCES personal_cargos(id) ON DELETE CASCADE,
     minutos NUMERIC(8,2) NOT NULL DEFAULT 0 CHECK (minutos >= 0),
+    PRIMARY KEY (examen_id, rol_id)
+);
+
+-- 5a-bis. Costo fijo de honorarios por examen y por rol (no se calcula por minutos).
+CREATE TABLE examen_honorarios (
+    examen_id VARCHAR(50) NOT NULL REFERENCES examenes(id) ON DELETE CASCADE,
+    rol_id VARCHAR(50) NOT NULL REFERENCES personal_cargos(id) ON DELETE CASCADE,
+    costo_fijo NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (costo_fijo >= 0),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (examen_id, rol_id)
 );
 

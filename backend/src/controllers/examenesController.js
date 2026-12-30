@@ -93,9 +93,19 @@ const getExamenes = async (req, res) => {
             ORDER BY erm.rol_id
           )
           FROM examen_roles_minutos erm
+          JOIN personal_cargos pc ON pc.id = erm.rol_id
           WHERE erm.examen_id = e.id
             AND LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
-        ), '[]'::json) AS roles
+            AND LOWER(pc.tipo_vinculacion) <> 'honorarios'
+        ), '[]'::json) AS roles,
+        COALESCE((
+          SELECT json_agg(
+            json_build_object('rol_id', eh.rol_id, 'costo_fijo', eh.costo_fijo)
+            ORDER BY eh.rol_id
+          )
+          FROM examen_honorarios eh
+          WHERE eh.examen_id = e.id
+        ), '[]'::json) AS honorarios
       FROM examenes e
       ORDER BY e.nombre ASC;
     `);
@@ -284,14 +294,19 @@ const obtenerRolesExamen = async (req, res) => {
 
 const actualizarRolesExamen = async (req, res) => {
   const { id } = req.params;
-  const lista = req.body?.roles;
+  const rolesMinutos = req.body?.roles ?? [];
+  const honorarios = req.body?.honorarios ?? [];
 
   try {
-    if (!Array.isArray(lista)) {
-      return res.status(400).json({ error: 'Debes enviar la lista de roles.' });
+    if (!Array.isArray(rolesMinutos)) {
+      return res.status(400).json({ error: 'Debes enviar la lista de roles por minutos.' });
     }
 
-    const filas = lista.map((item, indice) => ({
+    if (!Array.isArray(honorarios)) {
+      return res.status(400).json({ error: 'Debes enviar la lista de honorarios.' });
+    }
+
+    const filas = rolesMinutos.map((item, indice) => ({
       rolId: validarTexto(item?.rol_id, {
         campo: `El rol de la fila ${indice + 1}`,
         max: 50,
@@ -303,8 +318,24 @@ const actualizarRolesExamen = async (req, res) => {
       }),
     }));
 
+    const filasHonorarios = honorarios.map((item, indice) => ({
+      rolId: validarTexto(item?.rol_id, {
+        campo: `El rol de honorarios de la fila ${indice + 1}`,
+        max: 50,
+      }),
+      costoFijo: validarNumero(item?.costo_fijo, {
+        campo: `El costo fijo del rol de honorarios de la fila ${indice + 1}`,
+        min: 0,
+        max: 1_000_000_000_000,
+      }),
+    }));
+
     if (new Set(filas.map((fila) => fila.rolId)).size !== filas.length) {
-      return res.status(400).json({ error: 'Hay roles repetidos en el listado.' });
+      return res.status(400).json({ error: 'Hay roles repetidos en el listado de minutos.' });
+    }
+
+    if (new Set(filasHonorarios.map((fila) => fila.rolId)).size !== filasHonorarios.length) {
+      return res.status(400).json({ error: 'Hay roles repetidos en el listado de honorarios.' });
     }
 
     if (filas.some((fila) => ['medico', 'asistencial'].includes(fila.rolId.toLowerCase()))) {
@@ -319,14 +350,37 @@ const actualizarRolesExamen = async (req, res) => {
       return res.status(404).json({ error: 'Examen no encontrado' });
     }
 
-    if (filas.length > 0) {
+    const idsRoles = [
+      ...new Set([
+        ...filas.map((fila) => fila.rolId),
+        ...filasHonorarios.map((fila) => fila.rolId),
+      ]),
+    ];
+
+    if (idsRoles.length > 0) {
       const rolesRes = await pool.query(
-        'SELECT id FROM personal_cargos WHERE id = ANY($1::text[]);',
-        [filas.map((fila) => fila.rolId)]
+        'SELECT id, tipo_vinculacion FROM personal_cargos WHERE id = ANY($1::text[]);',
+        [idsRoles]
       );
 
-      if (rolesRes.rows.length !== filas.length) {
+      if (rolesRes.rows.length !== idsRoles.length) {
         return res.status(400).json({ error: 'Alguno de los roles indicados no existe.' });
+      }
+
+      const tipos = new Map(
+        rolesRes.rows.map((rol) => [String(rol.id).toLowerCase(), rol.tipo_vinculacion])
+      );
+
+      if (filas.some((fila) => tipos.get(fila.rolId.toLowerCase()) !== 'directo')) {
+        return res.status(400).json({
+          error: 'Los roles por minutos deben ser de tipo directo. Los honorarios se configuran con costo fijo por examen.',
+        });
+      }
+
+      if (filasHonorarios.some((fila) => tipos.get(fila.rolId.toLowerCase()) !== 'honorarios')) {
+        return res.status(400).json({
+          error: 'Los costos fijos solo se pueden asignar a roles de tipo honorarios.',
+        });
       }
     }
 
@@ -335,12 +389,21 @@ const actualizarRolesExamen = async (req, res) => {
     try {
       await client.query('BEGIN');
       await client.query('DELETE FROM examen_roles_minutos WHERE examen_id = $1;', [id]);
+      await client.query('DELETE FROM examen_honorarios WHERE examen_id = $1;', [id]);
 
       for (const fila of filas) {
         await client.query(
           `INSERT INTO examen_roles_minutos (examen_id, rol_id, minutos)
            VALUES ($1, $2, $3);`,
           [id, fila.rolId, fila.minutos]
+        );
+      }
+
+      for (const fila of filasHonorarios) {
+        await client.query(
+          `INSERT INTO examen_honorarios (examen_id, rol_id, costo_fijo)
+           VALUES ($1, $2, $3);`,
+          [id, fila.rolId, fila.costoFijo]
         );
       }
 

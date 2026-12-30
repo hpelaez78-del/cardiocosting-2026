@@ -4,9 +4,11 @@
  */
 const obtenerMapaMinutosRoles = async (client) => {
   const result = await client.query(`
-    SELECT examen_id, rol_id, minutos
-    FROM examen_roles_minutos
-    WHERE LOWER(rol_id) NOT IN ('medico', 'asistencial');
+    SELECT erm.examen_id, erm.rol_id, erm.minutos
+    FROM examen_roles_minutos erm
+    JOIN personal_cargos pc ON pc.id = erm.rol_id
+    WHERE LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
+      AND LOWER(pc.tipo_vinculacion) <> 'honorarios';
   `);
 
   return result.rows.reduce((mapa, fila) => {
@@ -18,6 +20,27 @@ const obtenerMapaMinutosRoles = async (client) => {
     mapa.get(clave).push({
       rolId: String(fila.rol_id).toLowerCase(),
       minutos: Number(fila.minutos) || 0,
+    });
+
+    return mapa;
+  }, new Map());
+};
+
+const obtenerMapaHonorarios = async (client) => {
+  const result = await client.query(`
+    SELECT examen_id, rol_id, costo_fijo
+    FROM examen_honorarios;
+  `);
+
+  return result.rows.reduce((mapa, fila) => {
+    const clave = String(fila.examen_id);
+    if (!mapa.has(clave)) {
+      mapa.set(clave, []);
+    }
+
+    mapa.get(clave).push({
+      rolId: String(fila.rol_id).toLowerCase(),
+      costoFijo: Number(fila.costo_fijo) || 0,
     });
 
     return mapa;
@@ -40,21 +63,20 @@ const normalizarTipoVinculacion = (tipo) =>
 
 /**
  * Construye el desglose de mano de obra de un examen:
- * - Costo de los roles base medico y asistencial.
- * - Costo de los roles adicionales con minutos asignados.
- * - Totales separados por tipo de vinculación (directo/honorarios).
+ * - Personal directo: roles base y adicionales costeados por minutos.
+ * - Personal por honorarios: costo fijo por examen, sin minutos.
  */
 const construirDetallePersonal = ({
   examen,
   rolesMap = {},
   rolesInfo = {},
   minutosRoles = [],
+  honorariosFijos = [],
 }) => {
   const items = [];
   let baseDirecto = 0;
-  let baseHonorarios = 0;
   let extraDirecto = 0;
-  let extraHonorarios = 0;
+  let honorariosFijosTotal = 0;
   let costoPersonalMedico = 0;
   let costoPersonalAsistencial = 0;
 
@@ -79,18 +101,16 @@ const construirDetallePersonal = ({
       costoPersonalAsistencial = costo;
     }
 
-    if (base.minutos <= 0) {
-      continue;
-    }
-
     const info = rolesInfo[base.id] || {};
     const tipoVinculacion = normalizarTipoVinculacion(info.tipo_vinculacion);
 
-    if (tipoVinculacion === 'honorarios') {
-      baseHonorarios += costo;
-    } else {
-      baseDirecto += costo;
+    // Si el rol base es de honorarios, no se costea por minutos:
+    // su valor fijo se toma de examen_honorarios.
+    if (tipoVinculacion !== 'directo' || base.minutos <= 0) {
+      continue;
     }
+
+    baseDirecto += costo;
 
     items.push({
       rolId: base.id,
@@ -98,6 +118,7 @@ const construirDetallePersonal = ({
       tipoVinculacion,
       minutos: base.minutos,
       costoMinuto,
+      costoFijo: 0,
       costo,
     });
   }
@@ -114,14 +135,14 @@ const construirDetallePersonal = ({
 
     const info = rolesInfo[rolId] || {};
     const tipoVinculacion = normalizarTipoVinculacion(info.tipo_vinculacion);
+
+    if (tipoVinculacion !== 'directo') {
+      continue;
+    }
+
     const costoMinuto = Number(rolesMap[rolId]) || 0;
     const costo = minutos * costoMinuto;
-
-    if (tipoVinculacion === 'honorarios') {
-      extraHonorarios += costo;
-    } else {
-      extraDirecto += costo;
-    }
+    extraDirecto += costo;
 
     items.push({
       rolId,
@@ -129,18 +150,47 @@ const construirDetallePersonal = ({
       tipoVinculacion,
       minutos,
       costoMinuto,
+      costoFijo: 0,
       costo,
     });
   }
 
-  const costoPersonalExtra = extraDirecto + extraHonorarios;
+  const fijos = Array.isArray(honorariosFijos) ? honorariosFijos : [];
+
+  for (const fila of fijos) {
+    const rolId = String(fila.rolId || '').trim().toLowerCase();
+    const costoFijo = Number(fila.costoFijo) || 0;
+
+    if (!rolId || costoFijo <= 0) {
+      continue;
+    }
+
+    const info = rolesInfo[rolId] || {};
+    const tipoVinculacion = normalizarTipoVinculacion(info.tipo_vinculacion);
+
+    if (tipoVinculacion !== 'honorarios') {
+      continue;
+    }
+
+    honorariosFijosTotal += costoFijo;
+
+    items.push({
+      rolId,
+      cargo: info.cargo || rolId,
+      tipoVinculacion,
+      minutos: 0,
+      costoMinuto: 0,
+      costoFijo,
+      costo: costoFijo,
+    });
+  }
 
   return {
     costoPersonalDirecto: baseDirecto + extraDirecto,
-    costoPersonalHonorarios: baseHonorarios + extraHonorarios,
-    costoPersonalExtra,
+    costoPersonalHonorarios: honorariosFijosTotal,
+    costoHonorariosFijos: honorariosFijosTotal,
+    costoPersonalExtra: extraDirecto,
     costoPersonalExtraDirecto: extraDirecto,
-    costoPersonalExtraHonorarios: extraHonorarios,
     costoPersonalMedico,
     costoPersonalAsistencial,
     detallePersonal: items,
@@ -149,6 +199,7 @@ const construirDetallePersonal = ({
 
 module.exports = {
   obtenerMapaMinutosRoles,
+  obtenerMapaHonorarios,
   calcularCostoPersonalExtra,
   construirDetallePersonal,
   normalizarTipoVinculacion,

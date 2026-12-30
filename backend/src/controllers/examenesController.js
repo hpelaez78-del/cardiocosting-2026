@@ -97,6 +97,7 @@ const getExamenes = async (req, res) => {
           WHERE erm.examen_id = e.id
             AND LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
             AND LOWER(pc.tipo_vinculacion) <> 'honorarios'
+            AND erm.minutos > 0
         ), '[]'::json) AS roles,
         COALESCE((
           SELECT json_agg(
@@ -105,6 +106,7 @@ const getExamenes = async (req, res) => {
           )
           FROM examen_honorarios eh
           WHERE eh.examen_id = e.id
+            AND eh.costo_fijo > 0
         ), '[]'::json) AS honorarios
       FROM examenes e
       ORDER BY e.nombre ASC;

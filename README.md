@@ -170,6 +170,8 @@ El módulo **Configuración** (menú Administración) tiene tres pestañas:
 
 En **Personal**, cada rol se clasifica como `directo` (nómina) u `honorarios`. El personal directo se costea por minuto con su sueldo, provisiones y horas; los honorarios tienen un costo fijo por examen que se configura en **Exámenes → Honorarios fijos**. La pantalla de Personal muestra el costo por hora y por minuto solo para los roles directos.
 
+En **Exámenes**, los roles se asocian con los selectores **Agregar rol directo** (luego se escriben los minutos) y **Agregar honorario** (luego se escribe el costo fijo en COP). Los roles base `medico` y `asistencial` se configuran en sus campos de minutos.
+
 El rol `ADMINISTRADOR` es superusuario y está protegido. Los cambios de configuración se registran en Auditoría.
 
 ## Flujo de trabajo guiado

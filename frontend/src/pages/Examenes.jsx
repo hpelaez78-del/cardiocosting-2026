@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
@@ -49,6 +50,22 @@ export default function Examenes() {
       ['medico', 'asistencial'].includes(String(rol.id).toLowerCase()) &&
       String(rol.tipo_vinculacion || '').toLowerCase() === 'honorarios'
   );
+  const rolesDirectosAsignados = rolesDirectos.filter((rol) =>
+    Object.prototype.hasOwnProperty.call(rolesExamen, rol.id)
+  );
+  const rolesDirectosDisponibles = rolesDirectos.filter(
+    (rol) => !Object.prototype.hasOwnProperty.call(rolesExamen, rol.id)
+  );
+  const rolesHonorariosAsignados = rolesHonorarios.filter((rol) =>
+    Object.prototype.hasOwnProperty.call(honorariosExamen, rol.id)
+  );
+  const rolesHonorariosDisponibles = rolesHonorarios.filter(
+    (rol) => !Object.prototype.hasOwnProperty.call(honorariosExamen, rol.id)
+  );
+  const totalHonorariosExamen = rolesHonorarios.reduce(
+    (suma, rol) => suma + (Number(honorariosExamen[rol.id]) || 0),
+    0
+  );
 
   const cargarExamenes = async () => {
     setLoading(true);
@@ -89,6 +106,32 @@ export default function Examenes() {
 
   const cambiarCampo = (campo, valor) => {
     setForm((actual) => ({ ...actual, [campo]: valor }));
+  };
+
+  const agregarRolDirecto = (id) => {
+    if (!id) return;
+    setRolesExamen((actual) => ({ ...actual, [id]: '' }));
+  };
+
+  const quitarRolDirecto = (id) => {
+    setRolesExamen((actual) => {
+      const copia = { ...actual };
+      delete copia[id];
+      return copia;
+    });
+  };
+
+  const agregarHonorario = (id) => {
+    if (!id) return;
+    setHonorariosExamen((actual) => ({ ...actual, [id]: '' }));
+  };
+
+  const quitarHonorario = (id) => {
+    setHonorariosExamen((actual) => {
+      const copia = { ...actual };
+      delete copia[id];
+      return copia;
+    });
   };
 
   const handleSubmit = async (event) => {
@@ -169,13 +212,17 @@ export default function Examenes() {
 
     const mapaRoles = {};
     (Array.isArray(examen.roles) ? examen.roles : []).forEach((rol) => {
-      mapaRoles[rol.rol_id] = rol.minutos ?? 0;
+      if (Number(rol.minutos) > 0) {
+        mapaRoles[rol.rol_id] = rol.minutos;
+      }
     });
     setRolesExamen(mapaRoles);
 
     const mapaHonorarios = {};
     (Array.isArray(examen.honorarios) ? examen.honorarios : []).forEach((rol) => {
-      mapaHonorarios[rol.rol_id] = rol.costo_fijo ?? 0;
+      if (Number(rol.costo_fijo) > 0) {
+        mapaHonorarios[rol.rol_id] = rol.costo_fijo;
+      }
     });
     setHonorariosExamen(mapaHonorarios);
   };
@@ -222,14 +269,16 @@ export default function Examenes() {
           <li><strong>Código CUPS:</strong> código de referencia del procedimiento.</li>
           <li><strong>Nombre:</strong> nombre visible del examen.</li>
           <li><strong>Minutos médico / asistencial:</strong> tiempo base de cada rol directo en el examen.</li>
-          <li><strong>Honorarios fijos:</strong> costo fijo por examen de los roles de honorarios. No usa minutos.</li>
           <li><strong>Insumos directos:</strong> costo estimado de materiales; se usa solo cuando el examen no tiene detalle de insumos en el paso 4.</li>
           <li><strong>Depreciación de equipos:</strong> costo mensual prorrateado por uso.</li>
           <li><strong>Tarifa SOAT de referencia:</strong> valor orientativo; no sobrescribe las tarifas de los convenios.</li>
           <li><strong>Volumen global:</strong> se usa como mezcla para repartir el volumen de sedes sin volúmenes explícitos por examen.</li>
-          <li><strong>Roles directos adicionales:</strong> minutos de otros roles directos por examen; se suman al costo de mano de obra. Esos roles se crean en Personal.</li>
-          <li><strong>Honorarios fijos:</strong> para cada rol de honorarios, escribe el valor fijo que cuesta en este examen. Se suma directo al costo de personal.</li>
+          <li><strong>Roles directos adicionales:</strong> elige un rol directo y escribe cuántos minutos dedica a este examen. Esos roles se crean en Personal.</li>
+          <li><strong>Honorarios fijos:</strong> elige un rol de honorarios y escribe su costo fijo en pesos (COP) para este examen. No se calcula por minutos.</li>
         </ul>
+        <p>
+          Los valores de los roles directos se ingresan en <strong>minutos</strong>; los de honorarios en <strong>pesos</strong>. Primero crea los roles en Personal y luego asócialos aquí.
+        </p>
         <p>
           Eliminar un examen borra también sus insumos, tarifas, volúmenes, minutos de roles directos y honorarios fijos.
         </p>
@@ -245,85 +294,197 @@ export default function Examenes() {
 
       {esAdministrador && (
         <form onSubmit={handleSubmit} className="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4">
-          <input value={form.id} disabled={Boolean(editingId)} onChange={(event) => cambiarCampo('id', event.target.value)} placeholder="ID" aria-label="ID del examen" title="Identificador único del examen; no se cambia después de crearlo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" required />
-          <input value={form.codigo_cups} onChange={(event) => cambiarCampo('codigo_cups', event.target.value)} placeholder="Código CUPS" aria-label="Código CUPS" title="Código de referencia del procedimiento." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input value={form.nombre} onChange={(event) => cambiarCampo('nombre', event.target.value)} placeholder="Nombre del examen" aria-label="Nombre del examen" title="Nombre visible del examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 md:col-span-2" required />
-          <input type="number" min="0" step="0.01" value={form.minutos_medico} onChange={(event) => cambiarCampo('minutos_medico', event.target.value)} placeholder="Minutos médicos" aria-label="Minutos médicos" title="Minutos de tiempo médico por examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="0.01" value={form.minutos_asistencial} onChange={(event) => cambiarCampo('minutos_asistencial', event.target.value)} placeholder="Minutos asistenciales" aria-label="Minutos asistenciales" title="Minutos de tiempo asistencial por examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">ID del examen</span>
+            <input value={form.id} disabled={Boolean(editingId)} onChange={(event) => cambiarCampo('id', event.target.value)} placeholder="Ej. consulta" aria-label="ID del examen" title="Identificador único del examen; no se cambia después de crearlo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" required />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Código CUPS</span>
+            <input value={form.codigo_cups} onChange={(event) => cambiarCampo('codigo_cups', event.target.value)} placeholder="Código" aria-label="Código CUPS" title="Código de referencia del procedimiento." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+          <label className="flex flex-col gap-1 md:col-span-2">
+            <span className="text-xs font-medium text-slate-500">Nombre del examen</span>
+            <input value={form.nombre} onChange={(event) => cambiarCampo('nombre', event.target.value)} placeholder="Nombre visible" aria-label="Nombre del examen" title="Nombre visible del examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Minutos médicos</span>
+            <input type="number" min="0" step="0.01" value={form.minutos_medico} onChange={(event) => cambiarCampo('minutos_medico', event.target.value)} aria-label="Minutos médicos" title="Minutos de tiempo médico por examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Minutos asistenciales</span>
+            <input type="number" min="0" step="0.01" value={form.minutos_asistencial} onChange={(event) => cambiarCampo('minutos_asistencial', event.target.value)} aria-label="Minutos asistenciales" title="Minutos de tiempo asistencial por examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
 
           {baseHonorarios.length > 0 && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800 md:col-span-4">
               Los roles base {baseHonorarios.map((rol) => rol.cargo || rol.id).join(', ')} están como honorarios: sus minutos base no se usan para costo; su valor fijo se configura en la sección <strong>Honorarios fijos por examen</strong>.
             </p>
           )}
-          <input type="number" min="0" step="0.01" value={form.costo_insumos_directos} onChange={(event) => cambiarCampo('costo_insumos_directos', event.target.value)} placeholder="Insumos directos" aria-label="Costo de insumos directos" title="Costo estimado de materiales; se usa si el examen no tiene detalle de insumos en el paso 4." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="0.01" value={form.costo_depreciacion_equipos} onChange={(event) => cambiarCampo('costo_depreciacion_equipos', event.target.value)} placeholder="Depreciación equipos" aria-label="Depreciación de equipos" title="Costo mensual prorrateado por uso de equipos." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="0.01" value={form.tarifa_soat_referencia} onChange={(event) => cambiarCampo('tarifa_soat_referencia', event.target.value)} placeholder="Tarifa SOAT referencia" aria-label="Tarifa SOAT de referencia" title="Tarifa de referencia; no sobrescribe las tarifas de los convenios." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" step="1" value={form.volumen_mes_proyectado} onChange={(event) => cambiarCampo('volumen_mes_proyectado', event.target.value)} placeholder="Volumen global" aria-label="Volumen mensual global" title="Volumen mensual de referencia; se usa como mezcla para repartir el volumen de las sedes." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
 
-          {rolesDirectos.length > 0 && (
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Insumos directos (COP)</span>
+            <input type="number" min="0" step="0.01" value={form.costo_insumos_directos} onChange={(event) => cambiarCampo('costo_insumos_directos', event.target.value)} aria-label="Costo de insumos directos" title="Costo estimado de materiales; se usa si el examen no tiene detalle de insumos en el paso 4." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Depreciación equipos (COP)</span>
+            <input type="number" min="0" step="0.01" value={form.costo_depreciacion_equipos} onChange={(event) => cambiarCampo('costo_depreciacion_equipos', event.target.value)} aria-label="Depreciación de equipos" title="Costo mensual prorrateado por uso de equipos." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Tarifa SOAT de referencia (COP)</span>
+            <input type="number" min="0" step="0.01" value={form.tarifa_soat_referencia} onChange={(event) => cambiarCampo('tarifa_soat_referencia', event.target.value)} aria-label="Tarifa SOAT de referencia" title="Tarifa de referencia; no sobrescribe las tarifas de los convenios." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Volumen global mensual</span>
+            <input type="number" min="0" step="1" value={form.volumen_mes_proyectado} onChange={(event) => cambiarCampo('volumen_mes_proyectado', event.target.value)} aria-label="Volumen mensual global" title="Volumen mensual de referencia; se usa como mezcla para repartir el volumen de las sedes." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+
+          {rolesCargados && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 md:col-span-4">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
                 Roles directos adicionales · minutos por examen
               </p>
               <p className="mt-1 text-xs leading-5 text-slate-500">
-                Estos tiempos se suman al costo de mano de obra del personal directo. Los roles base medico y asistencial se configuran en los campos de minutos superiores.
+                Elige un rol directo y escribe cuántos <strong>minutos</strong> dedica a este examen. Los roles base medico y asistencial se configuran en los campos superiores y sus valores también están en minutos.
               </p>
-              <div className="mt-3 grid gap-3 md:grid-cols-3">
-                {rolesDirectos.map((rol) => (
-                  <label key={rol.id} className="text-sm text-slate-700">
-                    <span className="mb-1 block text-xs font-medium text-slate-600">{rol.cargo || rol.id}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      title={`Minutos que el rol directo ${rol.cargo || rol.id} dedica a cada examen.`}
-                      aria-label={`Minutos de ${rol.cargo || rol.id}`}
-                      value={rolesExamen[rol.id] ?? ''}
-                      onChange={(event) =>
-                        setRolesExamen((actual) => ({ ...actual, [rol.id]: event.target.value }))
-                      }
-                      className="w-full rounded border border-slate-200 bg-white p-2 text-slate-800"
-                    />
+
+              {rolesDirectos.length === 0 ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  No hay roles directos adicionales. Créalos en <Link to="/personal" className="font-semibold text-sky-700 underline">Personal</Link>.
+                </p>
+              ) : (
+                <>
+                  <label className="mt-3 flex flex-col gap-1 md:w-96">
+                    <span className="text-xs font-medium text-slate-600">Agregar rol directo</span>
+                    <select
+                      value=""
+                      onChange={(event) => agregarRolDirecto(event.target.value)}
+                      disabled={rolesDirectosDisponibles.length === 0}
+                      aria-label="Agregar rol directo al examen"
+                      title="Selecciona un rol directo para asociarlo a este examen y luego escribe sus minutos."
+                      className="rounded border border-slate-200 bg-white p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <option value="">
+                        {rolesDirectosDisponibles.length === 0 ? 'No hay más roles directos disponibles' : 'Selecciona un rol directo...'}
+                      </option>
+                      {rolesDirectosDisponibles.map((rol) => (
+                        <option key={rol.id} value={rol.id}>{rol.cargo || rol.id}</option>
+                      ))}
+                    </select>
                   </label>
-                ))}
-              </div>
+
+                  <div className="mt-3 space-y-2">
+                    {rolesDirectosAsignados.length === 0 ? (
+                      <p className="text-xs text-slate-500">Ningún rol directo adicional asociado a este examen.</p>
+                    ) : (
+                      rolesDirectosAsignados.map((rol) => (
+                        <div key={rol.id} className="grid items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-[1fr_220px_auto]">
+                          <div>
+                            <p className="text-sm font-semibold text-slate-800">{rol.cargo || rol.id}</p>
+                            <p className="text-[10px] uppercase tracking-[0.12em] text-slate-400">Rol directo</p>
+                          </div>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-xs font-medium text-slate-500">Minutos por examen</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              title={`Minutos que el rol directo ${rol.cargo || rol.id} dedica a este examen.`}
+                              aria-label={`Minutos de ${rol.cargo || rol.id}`}
+                              value={rolesExamen[rol.id] ?? ''}
+                              onChange={(event) =>
+                                setRolesExamen((actual) => ({ ...actual, [rol.id]: event.target.value }))
+                              }
+                              className="w-full rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
+                            />
+                          </label>
+                          <button type="button" onClick={() => quitarRolDirecto(rol.id)} title="Quitar este rol directo del examen." aria-label={`Quitar ${rol.cargo || rol.id}`} className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-white p-2 text-rose-600 hover:bg-rose-50">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
-          {rolesHonorarios.length > 0 && (
+          {rolesCargados && (
             <div className="rounded-xl border border-cyan-200 bg-cyan-50/60 p-3 md:col-span-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-800">
-                Honorarios fijos por examen
-              </p>
-              <p className="mt-1 text-xs leading-5 text-cyan-800">
-                Escribe el costo fijo que cada rol de honorarios cuesta en este examen. No se usan minutos; este valor se suma directo al costo de personal.
-              </p>
-              <div className="mt-3 grid gap-3 md:grid-cols-3">
-                {rolesHonorarios.map((rol) => (
-                  <label key={rol.id} className="text-sm text-slate-700">
-                    <span className="mb-1 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">
-                      <span>{rol.cargo || rol.id}</span>
-                      <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-cyan-700 ring-1 ring-cyan-200">
-                        Honorarios
-                      </span>
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      title={`Costo fijo del rol ${rol.cargo || rol.id} en este examen. No se calcula por minutos.`}
-                      aria-label={`Costo fijo por examen de ${rol.cargo || rol.id}`}
-                      placeholder="Costo fijo por examen"
-                      value={honorariosExamen[rol.id] ?? ''}
-                      onChange={(event) =>
-                        setHonorariosExamen((actual) => ({ ...actual, [rol.id]: event.target.value }))
-                      }
-                      className="w-full rounded border border-cyan-200 bg-white p-2 text-slate-800"
-                    />
-                  </label>
-                ))}
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-800">
+                    Honorarios fijos por examen
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-cyan-800">
+                    Asocia cada rol de honorarios al examen y escribe su <strong>costo fijo en pesos (COP)</strong>. No se calcula por minutos.
+                  </p>
+                </div>
+                <p className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-cyan-900 ring-1 ring-cyan-200">
+                  Total honorarios fijos: {formatCOP(totalHonorariosExamen)}
+                </p>
               </div>
+
+              {rolesHonorarios.length === 0 ? (
+                <p className="mt-3 rounded-lg border border-cyan-200 bg-white p-3 text-xs text-slate-600">
+                  No hay roles de honorarios. Créalos en <Link to="/personal" className="font-semibold text-cyan-700 underline">Personal</Link> con tipo <strong>Honorarios</strong>.
+                </p>
+              ) : (
+                <>
+                  <label className="mt-3 flex flex-col gap-1 md:w-96">
+                    <span className="text-xs font-medium text-slate-600">Agregar honorario</span>
+                    <select
+                      value=""
+                      onChange={(event) => agregarHonorario(event.target.value)}
+                      disabled={rolesHonorariosDisponibles.length === 0}
+                      aria-label="Agregar rol de honorarios al examen"
+                      title="Selecciona un rol de honorarios para asociarlo a este examen y luego escribe su costo fijo."
+                      className="rounded border border-cyan-200 bg-white p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <option value="">
+                        {rolesHonorariosDisponibles.length === 0 ? 'No hay más honorarios disponibles' : 'Selecciona un honorario...'}
+                      </option>
+                      {rolesHonorariosDisponibles.map((rol) => (
+                        <option key={rol.id} value={rol.id}>{rol.cargo || rol.id}</option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className="mt-3 space-y-2">
+                    {rolesHonorariosAsignados.length === 0 ? (
+                      <p className="text-xs text-slate-600">Ningún honorario asociado a este examen.</p>
+                    ) : (
+                      rolesHonorariosAsignados.map((rol) => (
+                        <div key={rol.id} className="grid items-end gap-2 rounded-xl border border-cyan-200 bg-white p-3 md:grid-cols-[1fr_220px_auto]">
+                          <div>
+                            <p className="text-sm font-semibold text-slate-800">{rol.cargo || rol.id}</p>
+                            <p className="text-[10px] uppercase tracking-[0.12em] text-cyan-700">Honorarios</p>
+                          </div>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-xs font-medium text-slate-500">Costo fijo por examen (COP)</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              title={`Costo fijo del rol ${rol.cargo || rol.id} en este examen. No se calcula por minutos.`}
+                              aria-label={`Costo fijo por examen de ${rol.cargo || rol.id}`}
+                              placeholder="Ej. 150000"
+                              value={honorariosExamen[rol.id] ?? ''}
+                              onChange={(event) =>
+                                setHonorariosExamen((actual) => ({ ...actual, [rol.id]: event.target.value }))
+                              }
+                              className="w-full rounded border border-cyan-200 bg-cyan-50/40 p-2 text-slate-800"
+                            />
+                          </label>
+                          <button type="button" onClick={() => quitarHonorario(rol.id)} title="Quitar este honorario del examen." aria-label={`Quitar ${rol.cargo || rol.id}`} className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-white p-2 text-rose-600 hover:bg-rose-50">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
 

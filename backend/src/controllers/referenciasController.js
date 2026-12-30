@@ -16,7 +16,7 @@ const getReferencias = async (req, res) => {
       ),
       pool.query('SELECT id, nombre_eps FROM convenios ORDER BY nombre_eps ASC;'),
       pool.query(
-        `SELECT id, cargo
+        `SELECT id, cargo, tipo_vinculacion
          FROM personal_cargos
          ORDER BY cargo ASC;`
       ),

@@ -3,13 +3,31 @@ import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
 import { useAuth } from '../context/AuthContext';
 
+const TIPOS_VINCULACION = [
+  { value: 'directo', label: 'Directo' },
+  { value: 'honorarios', label: 'Honorarios' },
+];
+
 const nuevoRolVacio = () => ({
   id: '',
   cargo: '',
   sueldo_base: 0,
   prov_pct: 52,
   horas_mes: 160,
+  tipo_vinculacion: 'directo',
 });
+
+const formatCosto = (value) =>
+  new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 2,
+  }).format(Number(value) || 0);
+
+const etiquetaTipo = (tipo) =>
+  TIPOS_VINCULACION.find((item) => item.value === tipo)?.label || 'Directo (nómina)';
+
+const provisionPorDefecto = (tipo) => (tipo === 'honorarios' ? 0 : 52);
 
 export default function Personal() {
   const [personal, setPersonal] = useState([]);
@@ -51,6 +69,7 @@ export default function Personal() {
         sueldo_base: Number(newRol.sueldo_base) || 0,
         prov_pct: Number(newRol.prov_pct) || 0,
         horas_mes: Number(newRol.horas_mes) || 1,
+        tipo_vinculacion: newRol.tipo_vinculacion,
       });
       setNewRol(nuevoRolVacio());
       await fetchPersonal();
@@ -70,6 +89,7 @@ export default function Personal() {
         sueldo_base: Number(rol.sueldo_base) || 0,
         prov_pct: Number(rol.prov_pct) || 0,
         horas_mes: Number(rol.horas_mes) || 1,
+        tipo_vinculacion: rol.tipo_vinculacion,
       });
       await fetchPersonal();
     } catch (err) {
@@ -85,34 +105,64 @@ export default function Personal() {
     );
   };
 
+  const cambiarTipoNuevo = (tipo) => {
+    setNewRol((current) => {
+      const provisiones =
+        current.prov_pct === provisionPorDefecto(current.tipo_vinculacion)
+          ? provisionPorDefecto(tipo)
+          : current.prov_pct;
+
+      return { ...current, tipo_vinculacion: tipo, prov_pct: provisiones };
+    });
+  };
+
+  const cambiarTipoRol = (id, tipo) => {
+    setPersonal((current) =>
+      current.map((item) => {
+        if (item.id !== id) {
+          return item;
+        }
+
+        const provisiones =
+          Number(item.prov_pct) === provisionPorDefecto(item.tipo_vinculacion)
+            ? provisionPorDefecto(tipo)
+            : item.prov_pct;
+
+        return { ...item, tipo_vinculacion: tipo, prov_pct: provisiones };
+      })
+    );
+  };
+
   if (loading) {
     return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">Cargando personal...</div>;
   }
 
   return (
-    <div className="max-w-6xl">
+    <div className="max-w-7xl">
       <AyudaPantalla titulo="Ayuda · Paso 2: Personal">
         <p>
-          Define el costo mensual de cada rol. El sistema calcula el costo por minuto a partir del sueldo, las provisiones y las horas laborales.
+          Define el costo mensual de cada rol o vinculación. El sistema calcula el costo por minuto a partir del sueldo u honorario, las provisiones y las horas de dedicación.
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li><strong>ID:</strong> identificador del rol; no se modifica después de crearlo.</li>
-          <li><strong>Cargo / rol:</strong> nombre visible del perfil de personal.</li>
-          <li><strong>Sueldo base:</strong> salario mensual sin provisiones.</li>
-          <li><strong>% provisiones:</strong> porcentaje adicional para prestaciones y seguridad social.</li>
-          <li><strong>Horas/mes:</strong> horas laborales efectivas al mes; se usan para calcular el costo por minuto.</li>
+          <li><strong>Directo (nómina):</strong> personal vinculado laboralmente. Normalmente aplica provisiones (el valor inicial es 52%).</li>
+          <li><strong>Honorarios:</strong> personal contratado por honorarios. Normalmente no aplica provisiones; el valor inicial es 0%.</li>
+          <li><strong>ID:</strong> identificador único del rol; no se modifica después de crearlo. Ejemplo: <code>medico_2</code>, <code>anestesiologo_1</code>.</li>
+          <li><strong>Cargo / rol:</strong> nombre visible del perfil o contratista.</li>
+          <li><strong>Sueldo / honorario mensual:</strong> valor mensual antes de provisiones.</li>
+          <li><strong>% provisiones:</strong> porcentaje adicional para prestaciones y seguridad social; usa 0% para honorarios si no aplica.</li>
+          <li><strong>Horas/mes:</strong> horas laborales o de dedicación al mes; se usan para calcular el costo por minuto.</li>
         </ul>
         <p>
-          La fórmula por defecto del costo por minuto es: sueldo base × (1 + provisiones / 100) ÷ horas/mes ÷ 60; puedes cambiarla en Configuración → Fórmulas de costos. Los roles <strong>medico</strong> y <strong>asistencial</strong> usan los minutos base de cada examen; los roles adicionales se usan cuando les asignas minutos en Exámenes.
+          <strong>Directos y honorarios se incluyen en el costo de personal de cada examen</strong> cuando les asignas minutos en Exámenes. El costo por minuto se calcula con la fórmula <code>costo_minuto</code>, que puedes ajustar en Configuración → Fórmulas de costos.
         </p>
         <p>
-          Para actualizar un rol existente, edita su fila y pulsa <strong>Guardar</strong>.
+          <strong>Para incluir más personal:</strong> usa el formulario superior, elige el tipo de vinculación y completa la información. Después asigna sus minutos por examen en el paso <strong>Exámenes → Roles adicionales</strong>.
         </p>
       </AyudaPantalla>
 
       <div className="mb-6">
-        <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Nómina</p>
-        <h1 className="text-3xl font-bold text-slate-900">Personal y Costos por Rol</h1>
+        <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Nómina y honorarios</p>
+        <h1 className="text-3xl font-bold text-slate-900">Personal Directo y Honorarios</h1>
       </div>
 
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
@@ -124,19 +174,44 @@ export default function Personal() {
       )}
 
       <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-        El cálculo usa los roles <strong>medico</strong> y <strong>asistencial</strong> con los minutos base de cada examen. Los roles adicionales que crees aquí se aplican cuando les asignas minutos por examen en la pantalla <strong>Exámenes</strong>.
+        El costo de personal de cada examen suma <strong>personal directo</strong> y <strong>personal por honorarios</strong>. Los roles <strong>medico</strong> y <strong>asistencial</strong> usan los minutos base de cada examen; los demás roles se usan cuando les asignas minutos en <strong>Exámenes</strong>.
       </div>
 
       {esAdministrador && (
-        <form onSubmit={handleCreate} className="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-3 xl:grid-cols-6">
-          <input value={newRol.id} onChange={(event) => setNewRol({ ...newRol, id: event.target.value })} placeholder="ID" aria-label="ID del rol" title="Identificador único del rol; no se cambia después de crearlo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
-          <input value={newRol.cargo} onChange={(event) => setNewRol({ ...newRol, cargo: event.target.value })} placeholder="Cargo / rol" aria-label="Nombre del cargo" title="Nombre visible del rol o cargo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 md:col-span-2 xl:col-span-1" required />
-          <input type="number" min="0" value={newRol.sueldo_base} onChange={(event) => setNewRol({ ...newRol, sueldo_base: event.target.value })} placeholder="Sueldo base" aria-label="Sueldo base" title="Salario mensual sin provisiones." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="0" max="100" value={newRol.prov_pct} onChange={(event) => setNewRol({ ...newRol, prov_pct: event.target.value })} placeholder="% provisiones" aria-label="Porcentaje de provisiones" title="Porcentaje adicional para prestaciones y seguridad social." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <input type="number" min="1" max="744" step="1" value={newRol.horas_mes} onChange={(event) => setNewRol({ ...newRol, horas_mes: event.target.value })} placeholder="Horas/mes" aria-label="Horas mensuales" title="Horas laborales efectivas al mes; se usan para calcular el costo por minuto." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <button type="submit" disabled={creating} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-60">
-            {creating ? 'Creando...' : 'Adicionar rol'}
-          </button>
+        <form onSubmit={handleCreate} className="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-3 xl:grid-cols-7">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">ID</span>
+            <input value={newRol.id} onChange={(event) => setNewRol({ ...newRol, id: event.target.value })} placeholder="Ej. anestesiologo_1" aria-label="ID del rol" title="Identificador único del rol. Ejemplo: medico_2 o anestesiologo_1; no se cambia después de crearlo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
+          </label>
+          <label className="flex flex-col gap-1 md:col-span-2 xl:col-span-1">
+            <span className="text-xs font-medium text-slate-500">Cargo / rol</span>
+            <input value={newRol.cargo} onChange={(event) => setNewRol({ ...newRol, cargo: event.target.value })} placeholder="Nombre visible" aria-label="Nombre del cargo" title="Nombre visible del rol o cargo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Tipo de vinculación</span>
+            <select value={newRol.tipo_vinculacion} onChange={(event) => cambiarTipoNuevo(event.target.value)} aria-label="Tipo de vinculación" title="Directo: nómina. Honorarios: contratista; normalmente no tiene provisiones." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800">
+              {TIPOS_VINCULACION.map((tipo) => (
+                <option key={tipo.value} value={tipo.value}>{tipo.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Sueldo / honorario mensual</span>
+            <input type="number" min="0" value={newRol.sueldo_base} onChange={(event) => setNewRol({ ...newRol, sueldo_base: event.target.value })} placeholder={newRol.tipo_vinculacion === 'honorarios' ? 'Honorario mensual' : 'Sueldo base'} aria-label="Sueldo u honorario mensual" title="Valor mensual antes de provisiones." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Provisiones (%)</span>
+            <input type="number" min="0" max="100" value={newRol.prov_pct} onChange={(event) => setNewRol({ ...newRol, prov_pct: event.target.value })} placeholder="% provisiones" aria-label="Porcentaje de provisiones" title="Porcentaje adicional para prestaciones y seguridad social; para honorarios normalmente es 0%." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-500">Horas/mes</span>
+            <input type="number" min="1" max="744" step="1" value={newRol.horas_mes} onChange={(event) => setNewRol({ ...newRol, horas_mes: event.target.value })} placeholder="Horas/mes" aria-label="Horas mensuales" title="Horas laborales o de dedicación al mes; se usan para calcular el costo por minuto." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          </label>
+          <div className="flex items-end">
+            <button type="submit" disabled={creating} className="w-full rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-60">
+              {creating ? 'Creando...' : 'Adicionar personal'}
+            </button>
+          </div>
         </form>
       )}
 
@@ -144,10 +219,13 @@ export default function Personal() {
         <table className="min-w-full text-left text-sm text-slate-700">
           <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
             <tr>
-              <th className="p-3">Rol</th>
-              <th className="p-3">Sueldo base</th>
+              <th className="p-3">Cargo / rol</th>
+              <th className="p-3">Tipo</th>
+              <th className="p-3">Sueldo / honorario</th>
               <th className="p-3">% provisiones</th>
               <th className="p-3">Horas/mes</th>
+              <th className="p-3">Costo/hora</th>
+              <th className="p-3">Costo/mín</th>
               <th className="p-3">Acción</th>
             </tr>
           </thead>
@@ -155,9 +233,56 @@ export default function Personal() {
             {personal.map((rol) => (
               <tr key={rol.id} className="border-t border-slate-200">
                 <td className="p-3 font-semibold text-slate-900">{rol.cargo || rol.nombre}</td>
-                <td className="p-3"><input aria-label={`Sueldo de ${rol.cargo || rol.id}`} title="Salario mensual sin provisiones." disabled={!esAdministrador} value={rol.sueldo_base ?? 0} onChange={(event) => updateField(rol.id, 'sueldo_base', event.target.value)} className="w-36 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3"><input aria-label={`Provisiones de ${rol.cargo || rol.id}`} title="Porcentaje adicional para prestaciones y seguridad social." disabled={!esAdministrador} value={rol.prov_pct ?? 0} onChange={(event) => updateField(rol.id, 'prov_pct', event.target.value)} className="w-24 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3"><input aria-label={`Horas mensuales de ${rol.cargo || rol.id}`} title="Horas laborales efectivas al mes; se usan para calcular el costo por minuto." disabled={!esAdministrador} value={rol.horas_mes ?? 1} onChange={(event) => updateField(rol.id, 'horas_mes', event.target.value)} className="w-24 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3">
+                  <select
+                    aria-label={`Tipo de vinculación de ${rol.cargo || rol.id}`}
+                    title="Directo: nómina. Honorarios: contratista; normalmente no tiene provisiones."
+                    disabled={!esAdministrador}
+                    value={rol.tipo_vinculacion || 'directo'}
+                    onChange={(event) => cambiarTipoRol(rol.id, event.target.value)}
+                    className="w-36 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {TIPOS_VINCULACION.map((tipo) => (
+                      <option key={tipo.value} value={tipo.value}>{tipo.label}</option>
+                    ))}
+                  </select>
+                </td>
+                <td className="p-3">
+                  <input
+                    aria-label={`Sueldo u honorario de ${rol.cargo || rol.id}`}
+                    title="Valor mensual antes de provisiones."
+                    disabled={!esAdministrador}
+                    value={rol.sueldo_base ?? 0}
+                    onChange={(event) => updateField(rol.id, 'sueldo_base', event.target.value)}
+                    className="w-36 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                </td>
+                <td className="p-3">
+                  <input
+                    aria-label={`Provisiones de ${rol.cargo || rol.id}`}
+                    title="Porcentaje adicional para prestaciones y seguridad social; para honorarios normalmente es 0%."
+                    disabled={!esAdministrador}
+                    value={rol.prov_pct ?? 0}
+                    onChange={(event) => updateField(rol.id, 'prov_pct', event.target.value)}
+                    className="w-24 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                </td>
+                <td className="p-3">
+                  <input
+                    aria-label={`Horas mensuales de ${rol.cargo || rol.id}`}
+                    title="Horas laborales o de dedicación al mes; se usan para calcular el costo por minuto."
+                    disabled={!esAdministrador}
+                    value={rol.horas_mes ?? 1}
+                    onChange={(event) => updateField(rol.id, 'horas_mes', event.target.value)}
+                    className="w-24 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                </td>
+                <td className="p-3 text-slate-600" title={`Costo por hora calculado con la fórmula costo_minuto. ${etiquetaTipo(rol.tipo_vinculacion)}.`}>
+                  {rol.costo_hora === undefined ? '—' : formatCosto(rol.costo_hora)}
+                </td>
+                <td className="p-3 text-slate-600" title="Costo por minuto calculado con la fórmula costo_minuto de Configuración.">
+                  {rol.costo_minuto === undefined ? '—' : formatCosto(rol.costo_minuto)}
+                </td>
                 <td className="p-3">
                   {esAdministrador ? (
                     <button onClick={() => handleSave(rol)} disabled={savingId === rol.id} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-50">

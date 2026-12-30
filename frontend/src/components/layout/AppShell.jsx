@@ -66,7 +66,7 @@ const routeTitles = {
   '/evaluador': { title: 'Evaluador', subtitle: 'Análisis financiero por examen', step: 7 },
   '/sedes': { title: 'Sedes', subtitle: 'Costos fijos y estructura operativa', step: 1 },
   '/examenes': { title: 'Exámenes', subtitle: 'Catálogo y parámetros de costo', step: 3 },
-  '/personal': { title: 'Personal', subtitle: 'Nómina y tiempo de atención', step: 2 },
+  '/personal': { title: 'Personal', subtitle: 'Personal directo, honorarios y tiempo de atención', step: 2 },
   '/convenios': { title: 'Convenios', subtitle: 'Tarifas por EPS / convenio', step: 5 },
   '/insumos': { title: 'Insumos', subtitle: 'Detalle de materiales por examen', step: 4 },
   '/volumenes': { title: 'Volúmenes', subtitle: 'Volumen mensual por sede y examen', step: 6 },

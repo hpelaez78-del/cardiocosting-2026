@@ -33,7 +33,7 @@ cd backend
 npm run migrate
 ```
 
-Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen, `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede y `005_configuracion.sql` crea las tablas de permisos, permisos por rol y fórmulas de costos.
+Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen, `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede, `005_configuracion.sql` crea las tablas de permisos, permisos por rol y fórmulas de costos, y `006_personal_honorarios.sql` agrega el tipo de vinculación directo/honorarios y actualiza la fórmula de costo de personal.
 
 El backend también aplica automáticamente las migraciones pendientes al iniciar, tanto en local como en Render o Fly.io. Si una migración falla, el arranque se detiene para no servir una versión inconsistente.
 
@@ -168,6 +168,8 @@ El módulo **Configuración** (menú Administración) tiene tres pestañas:
 - **Usuarios:** creación, edición, restablecimiento de contraseña, activación y desactivación. No se permite autodesactivarse ni dejar el sistema sin un administrador activo. Las cuentas se desactivan en lugar de borrarse para conservar historial y auditoría.
 - **Roles y permisos:** creación, edición y eliminación de roles; asignación de permisos de ver/editar por módulo.
 
+En **Personal**, cada rol se clasifica como `directo` (nómina) u `honorarios`. Los honorarios usan normalmente 0% de provisiones. Ambos se costean por minuto y se incluyen en el costo_personal cuando se les asignan minutos en Exámenes. La pantalla muestra el costo por hora y por minuto según la fórmula configurada.
+
 El rol `ADMINISTRADOR` es superusuario y está protegido. Los cambios de configuración se registran en Auditoría.
 
 ## Flujo de trabajo guiado
@@ -177,8 +179,9 @@ El menú ordena la preparación de datos antes de simular: **1 Sedes, 2 Personal
 ## Reglas de cálculo
 
 - **Fórmulas configurables:** las fórmulas por defecto están en `config_formulas` y se editan en Configuración. Las fórmulas descritas abajo corresponden a los valores por defecto.
-- **Costo por minuto:** `sueldo_base × (1 + provisiones/100) / horas_mes / 60`. Los roles `medico` y `asistencial` usan los minutos base de cada examen; los roles adicionales usan los minutos configurados en la tabla `examen_roles_minutos` para cada examen.
-- **Costo del examen:** minutos médicos/asistenciales, minutos de roles adicionales, insumos, depreciación de equipos y la parte prorrateada de los gastos fijos de la sede.
+- **Costo por minuto:** `sueldo_base × (1 + provisiones/100) / horas_mes / 60`. Los roles `medico` y `asistencial` usan los minutos base de cada examen; los roles adicionales usan los minutos configurados en la tabla `examen_roles_minutos` para cada examen. Cada rol tiene tipo de vinculación `directo` (nómina) u `honorarios`; para honorarios normalmente se usa 0% de provisiones.
+- **Costo del examen:** suma el costo de personal directo y de honorarios, más insumos, depreciación de equipos y la parte prorrateada de los gastos fijos de la sede. El desglose por examen muestra cada componente y los roles que aportan minutos.
+- **Fórmula de costo de personal:** por defecto `costo_minutos_directos + costo_minutos_honorarios`; las variables permiten ajustar cómo se combinan. Ambos tipos se incluyen en el costo por examen.
 - **Costos fijos:** se suman los cuatro costos base de la sede (arriendo, servicios, nómina administrativa y mantenimiento) más los conceptos adicionales de `sedes_costos_adicionales`. El total se divide entre el volumen mensual de la sede.
 - **Volumen por sede y examen:** si la sede tiene filas en `volumenes_sede_examen`, se usan esos valores; si no tiene ninguna, su volumen se reparte entre los exámenes según el mix global (`examenes.volumen_mes_proyectado`). Al guardar volúmenes explícitos, se recalcula el total de la sede.
 - **Insumos detallados:** por defecto, si un examen tiene filas en `insumos_detalle`, su costo de insumos es la suma de esas filas; en caso contrario se usa `examenes.costo_insumos_directos`. La fórmula de insumos es configurable.

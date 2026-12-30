@@ -11,7 +11,7 @@ const {
 } = require('../services/volumenesService');
 const {
   obtenerMapaMinutosRoles,
-  calcularCostoPersonalExtra,
+  construirDetallePersonal,
 } = require('../services/rolesExtraService');
 const { obtenerFormulas } = require('../services/formulaService');
 const { responderError } = require('../utils/httpErrors');
@@ -55,11 +55,13 @@ const evaluarSede = async (req, res) => {
         cargo AS nombre,
         sueldo_base,
         porcentaje_provisiones AS prov_pct,
-        horas_mes
+        horas_mes,
+        tipo_vinculacion
       FROM personal_cargos;
     `);
 
     const rolesMap = {};
+    const rolesInfo = {};
     rolesRes.rows.forEach((rol) => {
       const claveRol = String(rol.id || rol.nombre || '').toLowerCase();
       rolesMap[claveRol] = calcularCostoMinuto(
@@ -68,6 +70,10 @@ const evaluarSede = async (req, res) => {
         Number(rol.horas_mes) || 0,
         formulas
       );
+      rolesInfo[claveRol] = {
+        cargo: rol.cargo || rol.nombre || rol.id,
+        tipo_vinculacion: rol.tipo_vinculacion,
+      };
     });
 
     const minutosRolesMap = await obtenerMapaMinutosRoles(pool);
@@ -115,13 +121,15 @@ const evaluarSede = async (req, res) => {
           0
       ) || 0;
 
-      const costoPersonalExtra = calcularCostoPersonalExtra(
-        minutosRolesMap.get(String(examen.id)),
-        rolesMap
-      );
+      const detalle = construirDetallePersonal({
+        examen,
+        rolesMap,
+        rolesInfo,
+        minutosRoles: minutosRolesMap.get(String(examen.id)),
+      });
 
       const calculo = calcularCostoExamen(
-        { ...examen, costoPersonalExtra, tarifa_convenio: tarifaConvenio },
+        { ...examen, ...detalle, tarifa_convenio: tarifaConvenio },
         rolesMap,
         sede,
         formulas
@@ -134,6 +142,7 @@ const evaluarSede = async (req, res) => {
         tarifaConvenio,
         tarifa_convenio: tarifaConvenio,
         ...calculo,
+        detallePersonal: detalle.detallePersonal,
       };
     });
 

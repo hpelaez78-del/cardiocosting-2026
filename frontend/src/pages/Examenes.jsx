@@ -227,17 +227,22 @@ export default function Examenes() {
                 Roles adicionales · minutos por examen
               </p>
               <p className="mt-1 text-xs leading-5 text-slate-500">
-                Estos tiempos se suman al costo de mano de obra del examen. Los roles medico y asistencial se configuran en los campos de minutos superiores.
+                Estos tiempos se suman al costo de mano de obra del examen, tanto para personal directo como por honorarios. Los roles medico y asistencial se configuran en los campos de minutos superiores.
               </p>
               <div className="mt-3 grid gap-3 md:grid-cols-3">
                 {rolesPersonal.map((rol) => (
                   <label key={rol.id} className="text-sm text-slate-700">
-                    <span className="mb-1 block text-xs font-medium text-slate-600">{rol.cargo || rol.id}</span>
+                    <span className="mb-1 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">
+                      <span>{rol.cargo || rol.id}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide ring-1 ${rol.tipo_vinculacion === 'honorarios' ? 'bg-cyan-50 text-cyan-700 ring-cyan-200' : 'bg-lime-50 text-lime-700 ring-lime-200'}`}>
+                        {rol.tipo_vinculacion === 'honorarios' ? 'Honorarios' : 'Directo'}
+                      </span>
+                    </span>
                     <input
                       type="number"
                       min="0"
                       step="0.01"
-                      title={`Minutos que el rol ${rol.cargo || rol.id} dedica a cada examen.`}
+                      title={`Minutos que el rol ${rol.cargo || rol.id} (${rol.tipo_vinculacion === 'honorarios' ? 'honorarios' : 'directo'}) dedica a cada examen.`}
                       aria-label={`Minutos de ${rol.cargo || rol.id}`}
                       value={rolesExamen[rol.id] ?? ''}
                       onChange={(event) =>

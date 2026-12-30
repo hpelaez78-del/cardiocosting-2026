@@ -32,6 +32,25 @@ const calcularCostoExamen = (examen, rolesMap, sede, formulas = {}) => {
   const costoMedico = Number(rolesMap.medico) || 0;
   const costoAsistencial = Number(rolesMap.asistencial) || 0;
   const costoPersonalExtra = Number(examen.costoPersonalExtra) || 0;
+  const costoBaseMedico = minMedico * costoMedico;
+  const costoBaseAsistencial = minAsistencial * costoAsistencial;
+  const costoBasePersonal = costoBaseMedico + costoBaseAsistencial;
+  const tienePersonalDirecto =
+    examen.costoPersonalDirecto !== undefined && examen.costoPersonalDirecto !== null;
+  const tienePersonalHonorarios =
+    examen.costoPersonalHonorarios !== undefined && examen.costoPersonalHonorarios !== null;
+  const extraDirecto = examen.costoPersonalExtraDirecto !== undefined && examen.costoPersonalExtraDirecto !== null
+    ? Number(examen.costoPersonalExtraDirecto) || 0
+    : costoPersonalExtra;
+  const extraHonorarios = examen.costoPersonalExtraHonorarios !== undefined && examen.costoPersonalExtraHonorarios !== null
+    ? Number(examen.costoPersonalExtraHonorarios) || 0
+    : 0;
+  const costoPersonalDirecto = tienePersonalDirecto
+    ? Number(examen.costoPersonalDirecto) || 0
+    : costoBasePersonal + costoPersonalExtra;
+  const costoPersonalHonorarios = tienePersonalHonorarios
+    ? Number(examen.costoPersonalHonorarios) || 0
+    : 0;
 
   const costoPersonalTotal = evaluarFormulaSegura(
     'costo_personal',
@@ -41,6 +60,12 @@ const calcularCostoExamen = (examen, rolesMap, sede, formulas = {}) => {
       costo_minuto_medico: costoMedico,
       costo_minuto_asistencial: costoAsistencial,
       costo_minutos_roles: costoPersonalExtra,
+      costo_minutos_medico: costoBaseMedico,
+      costo_minutos_asistencial: costoBaseAsistencial,
+      costo_minutos_roles_directos: extraDirecto,
+      costo_minutos_roles_honorarios: extraHonorarios,
+      costo_minutos_directos: costoPersonalDirecto,
+      costo_minutos_honorarios: costoPersonalHonorarios,
     },
     formulas
   );
@@ -129,7 +154,13 @@ const calcularCostoExamen = (examen, rolesMap, sede, formulas = {}) => {
 
   return {
     costoPersonal: costoPersonalTotal,
+    costoPersonalDirecto,
+    costoPersonalHonorarios,
+    costoPersonalMedico: costoBaseMedico,
+    costoPersonalAsistencial: costoBaseAsistencial,
+    costoPersonalRoles: costoPersonalExtra,
     costoPersonalExtra,
+    costoDepreciacion: costoDepreciacion,
     costoInsumos,
     costoFijoProrrateado: costoFijoPorUnidad,
     costoTotal,

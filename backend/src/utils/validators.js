@@ -78,6 +78,20 @@ const validarNumero = (
   return numero;
 };
 
+const validarTipoVinculacion = (valor, { campo = 'El tipo de vinculación' } = {}) => {
+  if (typeof valor !== 'string') {
+    throw errorValidacion(`${campo} es obligatorio.`);
+  }
+
+  const tipo = valor.trim().toLowerCase();
+
+  if (!['directo', 'honorarios'].includes(tipo)) {
+    throw errorValidacion(`${campo} debe ser "directo" u "honorarios".`);
+  }
+
+  return tipo;
+};
+
 const validarIdNumerico = (valor, campo = 'id') => {
   const numero = Number(valor);
 
@@ -114,6 +128,7 @@ module.exports = {
   validarTexto,
   validarTextoOpcional,
   validarNumero,
+  validarTipoVinculacion,
   validarIdNumerico,
   validarFechaOpcional,
 };

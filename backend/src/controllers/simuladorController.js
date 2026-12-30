@@ -12,7 +12,7 @@ const {
 } = require('../services/volumenesService');
 const {
   obtenerMapaMinutosRoles,
-  calcularCostoPersonalExtra,
+  construirDetallePersonal,
 } = require('../services/rolesExtraService');
 const { obtenerFormulas } = require('../services/formulaService');
 const { responderError } = require('../utils/httpErrors');
@@ -100,11 +100,13 @@ const simularEscenario = async (req, res) => {
         cargo AS nombre,
         sueldo_base,
         porcentaje_provisiones AS prov_pct,
-        horas_mes
+        horas_mes,
+        tipo_vinculacion
       FROM personal_cargos;
     `);
 
     const rolesMap = {};
+    const rolesInfo = {};
     rolesRes.rows.forEach((rol) => {
       const claveRol = String(rol.id || rol.nombre || '').toLowerCase();
       const ajuste = (ajustesRoles && ajustesRoles[claveRol]) || {};
@@ -122,6 +124,10 @@ const simularEscenario = async (req, res) => {
       }
 
       rolesMap[claveRol] = calcularCostoMinuto(sueldo, prov, horas, formulas);
+      rolesInfo[claveRol] = {
+        cargo: rol.cargo || rol.nombre || rol.id,
+        tipo_vinculacion: rol.tipo_vinculacion,
+      };
     });
 
     const examenesRes = await pool.query(`
@@ -183,13 +189,21 @@ const simularEscenario = async (req, res) => {
           ),
           `${examen.id}: tarifa`
         ),
-        costoPersonalExtra: calcularCostoPersonalExtra(
-          minutosRolesMap.get(String(examen.id)),
-          rolesMap
-        ),
       };
 
-      const calculo = calcularCostoExamen(examenAjustado, rolesMap, sedeSimulada, formulas);
+      const detalle = construirDetallePersonal({
+        examen: examenAjustado,
+        rolesMap,
+        rolesInfo,
+        minutosRoles: minutosRolesMap.get(String(examen.id)),
+      });
+
+      const calculo = calcularCostoExamen(
+        { ...examenAjustado, ...detalle },
+        rolesMap,
+        sedeSimulada,
+        formulas
+      );
 
       return {
         ...examenAjustado,
@@ -197,6 +211,7 @@ const simularEscenario = async (req, res) => {
         nombre: examen.nombre || `Examen #${examen.id}`,
         tarifaConvenio: examenAjustado.tarifa_convenio,
         ...calculo,
+        detallePersonal: detalle.detallePersonal,
       };
     });
 

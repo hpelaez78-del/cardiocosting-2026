@@ -88,7 +88,9 @@ CREATE TABLE personal_cargos (
     cargo VARCHAR(100) NOT NULL,
     sueldo_base NUMERIC(12,2) NOT NULL,
     porcentaje_provisiones NUMERIC(5,2) DEFAULT 52.00,
-    horas_mes INT DEFAULT 160
+    horas_mes INT DEFAULT 160,
+    tipo_vinculacion VARCHAR(20) NOT NULL DEFAULT 'directo'
+        CHECK (tipo_vinculacion IN ('directo', 'honorarios'))
 );
 
 -- 4. Módulo de Exámenes y Equipos (CIPS)

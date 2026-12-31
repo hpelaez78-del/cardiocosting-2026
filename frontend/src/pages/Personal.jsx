@@ -4,6 +4,7 @@ import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
 import MonedaInput from '../components/MonedaInput';
 import DetalleCargoSedesModal from '../components/personal/DetalleCargoSedesModal';
+import AsignarSedesModal from '../components/personal/AsignarSedesModal';
 import { useAuth } from '../context/AuthContext';
 import { formatearMoneda } from '../utils/formato';
 
@@ -14,6 +15,7 @@ const nuevoRolVacio = () => ({
   prov_pct: '',
   categoria_id: '',
   sede_id: '',
+  sedes: [],
 });
 
 const ETIQUETAS_METODO = {
@@ -36,6 +38,11 @@ const esMetodoAdministrativo = (metodo) =>
 const provisionPorDefecto = (metodo, valorPorDefecto) =>
   metodo === 'fijo_examen' ? 0 : Number(valorPorDefecto) || 0;
 
+const idsSedesRol = (rol) =>
+  Array.isArray(rol?.sedes)
+    ? rol.sedes.map((sede) => (typeof sede === 'string' ? sede : sede.id))
+    : [];
+
 export default function Personal() {
   const [personal, setPersonal] = useState([]);
   const [categorias, setCategorias] = useState([]);
@@ -49,6 +56,7 @@ export default function Personal() {
   const [newRol, setNewRol] = useState(nuevoRolVacio);
   const [creating, setCreating] = useState(false);
   const [rolSedes, setRolSedes] = useState(null);
+  const [rolSedesEdicion, setRolSedesEdicion] = useState(null);
   const [detalleSedes, setDetalleSedes] = useState(null);
   const [cargandoSedes, setCargandoSedes] = useState(false);
   const [errorSedes, setErrorSedes] = useState('');
@@ -80,12 +88,17 @@ export default function Personal() {
       setNewRol((actual) => {
         const categoriaId = actual.categoria_id || listaCategorias[0]?.id || '';
         const metodo = listaCategorias.find((categoria) => categoria.id === categoriaId)?.metodo_costo || 'minutos';
+        const requiereSedes = metodo === 'minutos' || metodo === 'fijo_examen';
+        const sedesActuales = Array.isArray(actual.sedes) ? actual.sedes : [];
         return {
           ...actual,
           categoria_id: categoriaId,
           prov_pct: actual.prov_pct === ''
             ? provisionPorDefecto(metodo, Number.isFinite(provisiones) ? provisiones : 0)
             : actual.prov_pct,
+          sedes: requiereSedes && sedesActuales.length === 0
+            ? listaSedes.map((sede) => sede.id)
+            : sedesActuales,
         };
       });
       setError('');
@@ -119,6 +132,9 @@ export default function Personal() {
         prov_pct: Number(newRol.prov_pct) || 0,
         categoria_id: newRol.categoria_id,
         sede_id: metodoNuevo === 'nomina_sede' ? newRol.sede_id : null,
+        sedes: metodoNuevo === 'minutos' || metodoNuevo === 'fijo_examen'
+          ? newRol.sedes
+          : [],
       });
       setNewRol((actual) => ({ ...nuevoRolVacio(), categoria_id: actual.categoria_id }));
       await fetchDatos();
@@ -144,6 +160,7 @@ export default function Personal() {
         prov_pct: Number(rol.prov_pct) || 0,
         categoria_id: rol.categoria_id,
         sede_id: metodo === 'nomina_sede' ? rol.sede_id : null,
+        sedes: metodo === 'minutos' || metodo === 'fijo_examen' ? idsSedesRol(rol) : [],
       });
       await fetchDatos();
     } catch (err) {
@@ -177,6 +194,13 @@ export default function Personal() {
     }
   };
 
+  const handleSedesSaved = (rolId, sedesGuardadas) => {
+    const lista = Array.isArray(sedesGuardadas) ? sedesGuardadas : [];
+    setPersonal((current) =>
+      current.map((item) => (item.id === rolId ? { ...item, sedes: lista } : item))
+    );
+  };
+
   const updateField = (id, field, value) => {
     setPersonal((current) =>
       current.map((item) => (item.id === id ? { ...item, [field]: value } : item))
@@ -191,12 +215,17 @@ export default function Personal() {
         Number(current.prov_pct) === provisionPorDefecto(metodoAnterior, provisionesDefault)
           ? provisionPorDefecto(nuevoMetodo, provisionesDefault)
           : current.prov_pct;
+      const requiereSedes = nuevoMetodo === 'minutos' || nuevoMetodo === 'fijo_examen';
+      const sedesActuales = Array.isArray(current.sedes) ? current.sedes : [];
 
       return {
         ...current,
         categoria_id: categoriaId,
         prov_pct: provisiones,
         sede_id: nuevoMetodo === 'nomina_sede' ? current.sede_id : '',
+        sedes: requiereSedes
+          ? (sedesActuales.length > 0 ? sedesActuales : sedes.map((sede) => sede.id))
+          : [],
       };
     });
   };
@@ -241,12 +270,17 @@ export default function Personal() {
           Number(item.prov_pct) === provisionPorDefecto(metodoAnterior, provisionesDefault)
             ? provisionPorDefecto(nuevoMetodo, provisionesDefault)
             : item.prov_pct;
+        const requiereSedes = nuevoMetodo === 'minutos' || nuevoMetodo === 'fijo_examen';
+        const sedesActuales = Array.isArray(item.sedes) ? item.sedes : [];
 
         return {
           ...item,
           categoria_id: categoriaId,
           prov_pct: provisiones,
           sede_id: nuevoMetodo === 'nomina_sede' ? item.sede_id : '',
+          sedes: requiereSedes
+            ? (sedesActuales.length > 0 ? sedesActuales : sedes)
+            : [],
         };
       })
     );
@@ -269,7 +303,8 @@ export default function Personal() {
           <li><strong>Nómina de sede:</strong> método de compatibilidad para categorías anteriores; suma la nómina del rol a una sola sede.</li>
           <li><strong>Horas mensuales globales:</strong> se configuran en Configuración → Parámetros de costos. Valor actual: {horasDirectos} horas/mes.</li>
           <li><strong>Nómina administrativa:</strong> se calcula con los salarios del personal Administrativo. La nómina admin base manual fue reemplazada y se dejó en $0 para evitar duplicidad.</li>
-          <li><strong>Ver por sede:</strong> cada cargo tiene un botón que muestra cuánto representa en cada sede, en porcentaje y valor. En los cargos administrativos es la nómina distribuida por volumen; en directos y honorarios es el costo generado por sus minutos u honorarios y el volumen de cada sede.</li>
+          <li><strong>Sedes:</strong> los cargos directos y de honorarios pueden pertenecer a una o varias sedes. Se asignan con el botón <strong>Editar sedes</strong>.</li>
+          <li><strong>Ver por sede:</strong> cada cargo tiene un botón que muestra cuánto representa en cada sede, en porcentaje y valor. En los cargos directos se separa el costo directo por minutos y el costo indirecto restante.</li>
           <li><strong>Eliminar:</strong> borra el cargo y sus asignaciones de minutos y honorarios en exámenes. Los costos y la nómina se recalculan; la acción no se puede deshacer.</li>
         </ul>
         <p>
@@ -291,7 +326,7 @@ export default function Personal() {
       )}
 
       <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-        El costo de personal de cada examen suma <strong>personal directo</strong> (por minutos) y <strong>honorarios fijos</strong> (por examen). Los administrativos no se asignan por minutos: su nómina se distribuye por volumen entre todas las sedes. Las horas globales de directos son <strong>{horasDirectos} horas/mes</strong>.
+        El costo de personal de cada examen suma <strong>personal directo</strong> (por minutos en sus sedes) y <strong>honorarios fijos</strong> (por examen y sede). Los cargos directos también generan un costo indirecto por el tiempo no dedicado a exámenes. Los administrativos no se asignan por minutos: su nómina se distribuye por volumen entre todas las sedes. Las horas globales de directos son <strong>{horasDirectos} horas/mes</strong>.
       </div>
 
       {esAdministrador && (
@@ -347,6 +382,41 @@ export default function Personal() {
             </div>
           )}
 
+          {(metodoNuevo === 'minutos' || metodoNuevo === 'fijo_examen') && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 md:col-span-3 xl:col-span-7">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Sedes asignadas</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Selecciona las sedes en las que participa este cargo. Puede ser más de una.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {sedes.map((sede) => {
+                  const marcada = (newRol.sedes || []).includes(sede.id);
+                  return (
+                    <label key={sede.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={marcada}
+                        onChange={() => setNewRol((actual) => {
+                          const actuales = Array.isArray(actual.sedes) ? actual.sedes : [];
+                          return {
+                            ...actual,
+                            sedes: marcada
+                              ? actuales.filter((id) => id !== sede.id)
+                              : [...actuales, sede.id],
+                          };
+                        })}
+                      />
+                      {sede.nombre}
+                    </label>
+                  );
+                })}
+              </div>
+              {(newRol.sedes || []).length === 0 && (
+                <p className="mt-2 text-xs text-rose-600">Debes seleccionar al menos una sede.</p>
+              )}
+            </div>
+          )}
+
           {metodoNuevo === 'fijo_examen' ? (
             <div className="flex items-end rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-xs leading-5 text-cyan-800 md:col-span-3 xl:col-span-3">
               El costo de honorarios es fijo por examen. Se configura en Exámenes → Honorarios fijos; no se calcula por minutos.
@@ -399,6 +469,7 @@ export default function Personal() {
               const esAdmin = esMetodoAdministrativo(metodo);
               const esAdminAsignado = metodo === 'nomina_sede';
               const esAdminDistribuido = metodo === 'nomina_distribuida';
+              const sedesRol = Array.isArray(rol.sedes) ? rol.sedes : [];
               const opcionesCategoria = categorias.some((categoria) => categoria.id === rol.categoria_id) || !rol.categoria_id
                 ? categorias
                 : [
@@ -446,6 +517,24 @@ export default function Personal() {
                       </select>
                     ) : esAdminDistribuido ? (
                       <span className="text-xs font-medium text-sky-700">Todas (por volumen)</span>
+                    ) : metodo === 'minutos' || metodo === 'fijo_examen' ? (
+                      <div>
+                        <p className="text-xs text-slate-700">
+                          {sedesRol.length === 0
+                            ? 'Sin sede'
+                            : sedesRol.map((sede) => sede.nombre || sede.id || sede).join(', ')}
+                        </p>
+                        {esAdministrador && (
+                          <button
+                            type="button"
+                            onClick={() => setRolSedesEdicion(rol)}
+                            title="Asignar o cambiar las sedes de este cargo."
+                            className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-900"
+                          >
+                            Editar sedes
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-slate-400">—</span>
                     )}
@@ -554,6 +643,17 @@ export default function Personal() {
         error={errorSedes}
         onClose={cerrarDetalleSedes}
       />
+
+      {rolSedesEdicion && (
+        <AsignarSedesModal
+          rol={rolSedesEdicion}
+          sedes={sedes}
+          onClose={() => setRolSedesEdicion(null)}
+          onSaved={(sedesGuardadas) => {
+            handleSedesSaved(rolSedesEdicion.id, sedesGuardadas);
+          }}
+        />
+      )}
     </div>
   );
 }

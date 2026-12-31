@@ -13,6 +13,7 @@ import Convenios from './pages/Convenios';
 import Examenes from './pages/Examenes';
 import Insumos from './pages/Insumos';
 import Equipos from './pages/Equipos';
+import Globales from './pages/Globales';
 import Volumenes from './pages/Volumenes';
 import Simulador from './pages/Simulador';
 
@@ -78,6 +79,10 @@ export default function App() {
               <Route
                 path="equipos"
                 element={<RutaPermiso permiso="equipos.ver"><Equipos /></RutaPermiso>}
+              />
+              <Route
+                path="globales"
+                element={<RutaPermiso permiso="globales.ver"><Globales /></RutaPermiso>}
               />
               <Route
                 path="volumenes"

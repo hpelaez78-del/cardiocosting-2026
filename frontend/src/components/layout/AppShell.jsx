@@ -11,6 +11,7 @@ import {
   Building2,
   ChevronDown,
   CircleUserRound,
+  Globe,
   History,
   KeyRound,
   LayoutDashboard,
@@ -23,7 +24,7 @@ import {
   Wrench,
 } from 'lucide-react';
 
-const TOTAL_PASOS = 9;
+const TOTAL_PASOS = 10;
 
 const navGroups = [
   {
@@ -38,15 +39,16 @@ const navGroups = [
       { to: '/examenes', label: 'Exámenes', icon: Microscope, step: 3, permiso: 'examenes.ver' },
       { to: '/insumos', label: 'Insumos', icon: Boxes, step: 4, permiso: 'insumos.ver' },
       { to: '/equipos', label: 'Equipos', icon: Wrench, step: 5, permiso: 'equipos.ver' },
-      { to: '/convenios', label: 'Convenios', icon: Stethoscope, step: 6, permiso: 'convenios.ver' },
-      { to: '/volumenes', label: 'Volúmenes', icon: BarChart3, step: 7, permiso: 'volumenes.ver' },
+      { to: '/globales', label: 'Costos globales', icon: Globe, step: 6, permiso: 'globales.ver' },
+      { to: '/convenios', label: 'Convenios', icon: Stethoscope, step: 7, permiso: 'convenios.ver' },
+      { to: '/volumenes', label: 'Volúmenes', icon: BarChart3, step: 8, permiso: 'volumenes.ver' },
     ],
   },
   {
     label: 'Análisis y simulación',
     items: [
-      { to: '/evaluador', label: 'Evaluador', icon: Activity, step: 8, permiso: 'evaluador.ver' },
-      { to: '/simulador', label: 'Simulador', icon: TrendingUp, step: 9, permiso: 'simulador.ver' },
+      { to: '/evaluador', label: 'Evaluador', icon: Activity, step: 9, permiso: 'evaluador.ver' },
+      { to: '/simulador', label: 'Simulador', icon: TrendingUp, step: 10, permiso: 'simulador.ver' },
     ],
   },
   {
@@ -65,15 +67,16 @@ const navGroups = [
 
 const routeTitles = {
   '/': { title: 'Dashboard', subtitle: 'Rentabilidad y costos por sede' },
-  '/evaluador': { title: 'Evaluador', subtitle: 'Análisis financiero por examen', step: 8 },
+  '/evaluador': { title: 'Evaluador', subtitle: 'Análisis financiero por examen', step: 9 },
   '/sedes': { title: 'Sedes', subtitle: 'Sedes y costos fijos', step: 1 },
   '/examenes': { title: 'Exámenes', subtitle: 'Catálogo y parámetros de costo', step: 3 },
   '/personal': { title: 'Personal', subtitle: 'Personal, categorías, honorarios y tiempo de atención', step: 2 },
-  '/convenios': { title: 'Convenios', subtitle: 'Tarifas por EPS / convenio', step: 6 },
+  '/convenios': { title: 'Convenios', subtitle: 'Tarifas por EPS / convenio', step: 7 },
   '/insumos': { title: 'Insumos', subtitle: 'Detalle de materiales por examen', step: 4 },
   '/equipos': { title: 'Equipos', subtitle: 'Equipos y depreciaciones por examen', step: 5 },
-  '/volumenes': { title: 'Volúmenes', subtitle: 'Volumen mensual por sede y examen', step: 7 },
-  '/simulador': { title: 'Simulador', subtitle: 'Escenarios y proyecciones', step: 9 },
+  '/globales': { title: 'Costos globales', subtitle: 'Costos de Siglo XXI y distribución por sede', step: 6 },
+  '/volumenes': { title: 'Volúmenes', subtitle: 'Volumen mensual por sede y examen', step: 8 },
+  '/simulador': { title: 'Simulador', subtitle: 'Escenarios y proyecciones', step: 10 },
   '/auditoria': { title: 'Auditoría', subtitle: 'Trazabilidad de cambios' },
   '/configuracion': {
     title: 'Configuración',

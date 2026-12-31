@@ -107,7 +107,7 @@ export default function Volumenes() {
         </div>
       </div>
 
-      <AyudaPantalla titulo="Ayuda · Paso 7: Volúmenes">
+      <AyudaPantalla titulo="Ayuda · Paso 8: Volúmenes">
         <p>
           Distribuye el volumen mensual de la sede entre los exámenes. El total de la sede es la suma de los volúmenes por examen.
         </p>

@@ -9,16 +9,18 @@ const { distribuirNominaPorVolumen } = require('./nominaAdminService');
 
 const numero = (valor) => Number(valor) || 0;
 
-const construirSedes = (sedes, valores, total) =>
+const construirSedes = (sedes, valores, total, detalles = null) =>
   sedes
     .map((sede) => {
       const valor = numero(valores.get(String(sede.id)));
+      const detalle = detalles?.get(String(sede.id));
       return {
         id: sede.id,
         nombre: sede.nombre,
         volumen: sede.volumen,
         valor,
         porcentaje: total > 0 ? valor / total : 0,
+        ...(detalle ? { directo: detalle.directo, indirecto: detalle.indirecto } : {}),
       };
     })
     .sort((a, b) => b.valor - a.valor || String(a.id).localeCompare(String(b.id)));
@@ -156,54 +158,118 @@ const obtenerDistribucionPersonalPorSede = async (client, rolId) => {
     rolInfo.costoMinuto = costoMinuto;
     rolInfo.horasMes = horasDirectos;
 
-    const minutosPorExamen = new Map();
     const minutosRes = await client.query(
       `SELECT examen_id, minutos
        FROM examen_roles_minutos
        WHERE rol_id = $1;`,
       [rol.id]
     );
-    for (const fila of minutosRes.rows) {
-      minutosPorExamen.set(String(fila.examen_id), numero(fila.minutos));
-    }
+    const minutosPorExamen = new Map(
+      minutosRes.rows.map((fila) => [String(fila.examen_id), numero(fila.minutos)])
+    );
+
+    const sedesAsignadasRes = await client.query(
+      'SELECT sede_id FROM personal_cargos_sedes WHERE rol_id = $1;',
+      [rol.id]
+    );
+    const sedesAsignadas = new Set(
+      sedesAsignadasRes.rows.map((fila) => String(fila.sede_id))
+    );
+
+    const directoPorSede = new Map(sedes.map((sede) => [sede.id, 0]));
 
     for (const sede of sedes) {
-      let valorSede = 0;
+      if (!sedesAsignadas.has(String(sede.id))) continue;
+      let directo = 0;
       const volumenesSede = volumenesPorSede.get(sede.id) || new Map();
       for (const examen of examenes) {
         const minutos = numero(minutosPorExamen.get(String(examen.id)));
         const volumen = numero(volumenesSede.get(String(examen.id)));
-        valorSede += minutos * costoMinuto * volumen;
+        directo += minutos * costoMinuto * volumen;
       }
-      valores.set(sede.id, valorSede);
+      directoPorSede.set(sede.id, directo);
+    }
+
+    const directoTotal = Array.from(directoPorSede.values()).reduce(
+      (suma, valor) => suma + valor,
+      0
+    );
+    const costoMensual =
+      numero(rol.sueldo_base) * (1 + numero(rol.porcentaje_provisiones) / 100);
+    const indirectoTotal = Math.max(costoMensual - directoTotal, 0);
+    const sobreasignado = directoTotal > costoMensual + 0.005;
+    const detalles = new Map(sedes.map((sede) => [sede.id, { directo: 0, indirecto: 0 }]));
+
+    if (indirectoTotal > 0 && sedesAsignadas.size > 0) {
+      let pesos = Array.from(sedesAsignadas).map((sedeId) =>
+        directoTotal > 0 ? numero(directoPorSede.get(sedeId)) : 0
+      );
+
+      if (directoTotal <= 0) {
+        pesos = Array.from(sedesAsignadas).map((sedeId) => {
+          const sede = sedes.find((item) => String(item.id) === sedeId);
+          return numero(sede?.volumen);
+        });
+      }
+
+      const totalPesos = pesos.reduce((suma, valor) => suma + valor, 0);
+      const pesosFinales = totalPesos > 0 ? pesos : pesos.map(() => 1);
+      const totalPesosFinal = pesosFinales.reduce((suma, valor) => suma + valor, 0);
+
+      Array.from(sedesAsignadas).forEach((sedeId, indice) => {
+        const indirecto = indirectoTotal * (pesosFinales[indice] / totalPesosFinal);
+        const actual = detalles.get(sedeId) || { directo: 0, indirecto: 0 };
+        actual.indirecto = indirecto;
+      });
+    }
+
+    for (const sede of sedes) {
+      const directo = numero(directoPorSede.get(sede.id));
+      const detalle = detalles.get(sede.id) || { directo: 0, indirecto: 0 };
+      detalle.directo = directo;
+      valores.set(sede.id, directo + numero(detalle.indirecto));
     }
 
     const total = Array.from(valores.values()).reduce((suma, valor) => suma + valor, 0);
     nota =
-      total > 0
-        ? 'El costo por sede se calcula con los minutos asignados a cada examen y el volumen mensual de la sede.'
-        : 'Este cargo no tiene minutos asignados a exámenes; por eso no tiene distribución por sede.';
+      sobreasignado
+        ? 'El costo directo calculado con minutos y volumen supera el costo mensual del cargo. Revisa los minutos o el volumen asignado.'
+        : directoTotal > 0
+          ? 'El costo directo se calcula con minutos y volumen de los exámenes de las sedes asignadas. El resto del costo mensual se registra como indirecto en esas sedes.'
+          : indirectoTotal > 0
+            ? 'El cargo no tiene minutos en exámenes; su costo se registra como indirecto en las sedes asignadas.'
+            : 'Este cargo no tiene costo directo ni indirecto distribuible.';
 
     return {
       rol: rolInfo,
       tipoValor: 'costo_examen',
       total,
-      sedes: construirSedes(sedes, valores, total),
+      sedes: construirSedes(sedes, valores, total, detalles),
       nota,
     };
   }
 
   const honorariosRes = await client.query(
-    `SELECT examen_id, costo_fijo
+    `SELECT sede_id, examen_id, costo_fijo
      FROM examen_honorarios
      WHERE rol_id = $1;`,
     [rol.id]
   );
-  const costoFijoPorExamen = new Map(
-    honorariosRes.rows.map((fila) => [String(fila.examen_id), numero(fila.costo_fijo)])
-  );
+  const costoFijoPorSedeExamen = new Map();
+  for (const fila of honorariosRes.rows) {
+    const sedeId = String(fila.sede_id);
+    if (!costoFijoPorSedeExamen.has(sedeId)) {
+      costoFijoPorSedeExamen.set(sedeId, new Map());
+    }
+    costoFijoPorSedeExamen.get(sedeId).set(
+      String(fila.examen_id),
+      numero(fila.costo_fijo)
+    );
+  }
 
+  const detallesHonorario = new Map(sedes.map((sede) => [sede.id, { directo: 0, indirecto: 0 }]));
   for (const sede of sedes) {
+    const costoFijoPorExamen = costoFijoPorSedeExamen.get(String(sede.id)) || new Map();
     let valorSede = 0;
     const volumenesSede = volumenesPorSede.get(sede.id) || new Map();
     for (const examen of examenes) {
@@ -212,19 +278,20 @@ const obtenerDistribucionPersonalPorSede = async (client, rolId) => {
         numero(volumenesSede.get(String(examen.id)));
     }
     valores.set(sede.id, valorSede);
+    detallesHonorario.set(sede.id, { directo: valorSede, indirecto: 0 });
   }
 
   const total = Array.from(valores.values()).reduce((suma, valor) => suma + valor, 0);
   nota =
     total > 0
-      ? 'Los honorarios por sede se calculan con el costo fijo por examen y el volumen mensual de la sede.'
-      : 'Este cargo no tiene honorarios fijos configurados por examen.';
+      ? 'Los honorarios por sede se calculan con el costo fijo de cada examen y el volumen mensual de la sede.'
+      : 'Este cargo no tiene honorarios fijos configurados por examen y sede.';
 
   return {
     rol: rolInfo,
     tipoValor: 'costo_examen',
     total,
-    sedes: construirSedes(sedes, valores, total),
+    sedes: construirSedes(sedes, valores, total, detallesHonorario),
     nota,
   };
 };

@@ -40,6 +40,23 @@ test('agrupa costos fijos por rubro e incluye la nómina administrativa de Perso
   assert.equal(totalCostosFijosPorRubro(resultado), 4320);
 });
 
+test('incluye indirectos de personal directo y costos globales en el detalle de la sede', () => {
+  const resultado = construirCostosFijosPorRubro({
+    sede: {
+      arriendo: 1000,
+      indirectos_personal: 450,
+      costos_globales: 250,
+    },
+    adicionales: [],
+    rubros: [],
+  });
+
+  const montos = Object.fromEntries(resultado.map((rubro) => [rubro.rubroId, rubro.valorMensual]));
+  assert.equal(montos.indirectos_personal_directo, 450);
+  assert.equal(montos.costos_globales_distribuidos, 250);
+  assert.equal(totalCostosFijosPorRubro(resultado), 1700);
+});
+
 test('normaliza el método de costo y conserva compatibilidad con tipo de vinculación', () => {
   assert.equal(normalizarMetodoCosto({ metodo_costo: 'minutos' }), 'minutos');
   assert.equal(normalizarMetodoCosto({ metodo_costo: 'fijo_examen' }), 'fijo_examen');

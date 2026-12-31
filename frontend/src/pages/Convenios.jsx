@@ -113,7 +113,7 @@ export default function Convenios() {
         <h1 className="text-3xl font-bold text-slate-900">Matriz de Tarifas</h1>
       </div>
 
-      <AyudaPantalla titulo="Ayuda · Paso 6: Convenios">
+      <AyudaPantalla titulo="Ayuda · Paso 7: Convenios">
         <p>
           Define los convenios y la tarifa acordada para cada examen. Esta es la fuente de las tarifas que consulta
           Exámenes; el convenio <strong>General</strong> sirve como referencia cuando no hay una tarifa negociada.

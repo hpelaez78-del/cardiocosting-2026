@@ -75,12 +75,18 @@ const getExamenes = async (req, res) => {
           ), '[]'::json) AS roles,
           COALESCE((
             SELECT json_agg(
-              json_build_object('rol_id', eh.rol_id, 'costo_fijo', eh.costo_fijo)
-              ORDER BY eh.rol_id
+              json_build_object(
+                'rol_id', eh.rol_id,
+                'sede_id', eh.sede_id,
+                'sede_nombre', es.nombre,
+                'costo_fijo', eh.costo_fijo
+              )
+              ORDER BY es.nombre, eh.rol_id
             )
             FROM examen_honorarios eh
             JOIN personal_cargos pc ON pc.id = eh.rol_id
             JOIN categorias_personal cp ON cp.id = pc.categoria_id
+            JOIN sedes es ON es.id = eh.sede_id
             WHERE eh.examen_id = e.id
               AND cp.metodo_costo = 'fijo_examen'
               AND eh.costo_fijo > 0
@@ -281,6 +287,10 @@ const actualizarRolesExamen = async (req, res) => {
         campo: `El rol de honorarios de la fila ${indice + 1}`,
         max: 50,
       }),
+      sedeId: validarTexto(item?.sede_id, {
+        campo: `La sede del rol de honorarios de la fila ${indice + 1}`,
+        max: 20,
+      }),
       costoFijo: validarNumero(item?.costo_fijo, {
         campo: `El costo fijo del rol de honorarios de la fila ${indice + 1}`,
         min: 0,
@@ -292,8 +302,13 @@ const actualizarRolesExamen = async (req, res) => {
       return res.status(400).json({ error: 'Hay roles repetidos en el listado de minutos.' });
     }
 
-    if (new Set(filasHonorarios.map((fila) => fila.rolId)).size !== filasHonorarios.length) {
-      return res.status(400).json({ error: 'Hay roles repetidos en el listado de honorarios.' });
+    if (
+      new Set(filasHonorarios.map((fila) => `${fila.rolId}|${fila.sedeId}`)).size !==
+      filasHonorarios.length
+    ) {
+      return res.status(400).json({
+        error: 'Hay roles o sedes repetidos en el listado de honorarios.',
+      });
     }
 
     const examenRes = await pool.query('SELECT id FROM examenes WHERE id = $1;', [id]);
@@ -339,6 +354,30 @@ const actualizarRolesExamen = async (req, res) => {
       }
     }
 
+    if (filasHonorarios.length > 0) {
+      const rolesHonorariosIds = [...new Set(filasHonorarios.map((fila) => fila.rolId))];
+      const sedesHonorariosIds = [...new Set(filasHonorarios.map((fila) => fila.sedeId))];
+      const asignacionesRes = await pool.query(
+        `SELECT rol_id, sede_id
+         FROM personal_cargos_sedes
+         WHERE rol_id = ANY($1::text[])
+           AND sede_id = ANY($2::text[]);`,
+        [rolesHonorariosIds, sedesHonorariosIds]
+      );
+      const asignaciones = new Set(
+        asignacionesRes.rows.map((fila) => `${fila.rol_id}|${fila.sede_id}`)
+      );
+      if (
+        filasHonorarios.some(
+          (fila) => !asignaciones.has(`${fila.rolId}|${fila.sedeId}`)
+        )
+      ) {
+        return res.status(400).json({
+          error: 'El rol de honorarios debe estar asignado a la sede indicada.',
+        });
+      }
+    }
+
     const client = await pool.connect();
 
     try {
@@ -356,9 +395,9 @@ const actualizarRolesExamen = async (req, res) => {
 
       for (const fila of filasHonorarios) {
         await client.query(
-          `INSERT INTO examen_honorarios (examen_id, rol_id, costo_fijo)
-           VALUES ($1, $2, $3);`,
-          [id, fila.rolId, fila.costoFijo]
+          `INSERT INTO examen_honorarios (sede_id, examen_id, rol_id, costo_fijo)
+           VALUES ($1, $2, $3, $4);`,
+          [fila.sedeId, id, fila.rolId, fila.costoFijo]
         );
       }
 

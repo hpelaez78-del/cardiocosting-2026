@@ -6,6 +6,7 @@ import {
   BarChart3,
   Boxes,
   Building2,
+  Globe,
   Microscope,
   RefreshCw,
   Stethoscope,
@@ -28,6 +29,7 @@ export default function Dashboard() {
   const [convenios, setConvenios] = useState([]);
   const [insumosDetalle, setInsumosDetalle] = useState([]);
   const [equipos, setEquipos] = useState([]);
+  const [resumenGlobal, setResumenGlobal] = useState(null);
   const [selectedConvenioId, setSelectedConvenioId] = useConvenioSeleccionado();
   const [expandedExamenes, setExpandedExamenes] = useState({});
   const [loading, setLoading] = useState(true);
@@ -51,6 +53,7 @@ export default function Dashboard() {
 
       let insumos = [];
       let equiposLista = [];
+      let globales = null;
 
       if (tienePermiso('insumos.ver')) {
         try {
@@ -70,8 +73,18 @@ export default function Dashboard() {
         }
       }
 
+      if (tienePermiso('globales.ver')) {
+        try {
+          const globalesRes = await api.get('/costos-globales');
+          globales = globalesRes?.data || null;
+        } catch (globalesError) {
+          console.error('No se pudieron cargar los costos globales del dashboard:', globalesError);
+        }
+      }
+
       setInsumosDetalle(insumos);
       setEquipos(equiposLista);
+      setResumenGlobal(globales);
 
       const generalConvenioId = conveniosList.find(
         (item) => String(item.nombre_eps || '').trim().toLowerCase() === 'general'
@@ -229,10 +242,11 @@ export default function Dashboard() {
     { paso: 3, to: '/examenes', label: 'Exámenes', icon: Microscope, badge: `${catalogoExamenes} procedimientos`, permiso: 'examenes.ver' },
     { paso: 4, to: '/insumos', label: 'Insumos', icon: Boxes, badge: `${insumosDetalle.length} registros`, permiso: 'insumos.ver' },
     { paso: 5, to: '/equipos', label: 'Equipos', icon: Wrench, badge: `${equipos.length} equipos`, permiso: 'equipos.ver' },
-    { paso: 6, to: '/convenios', label: 'Convenios', icon: Stethoscope, badge: 'Tarifas por EPS', permiso: 'convenios.ver' },
-    { paso: 7, to: '/volumenes', label: 'Volúmenes', icon: BarChart3, badge: totalVolumen > 0 ? `${totalVolumen.toLocaleString('es-CO', { maximumFractionDigits: 0 })} pacientes/mes` : 'Configura volúmenes', permiso: 'volumenes.ver' },
-    { paso: 8, to: '/evaluador', label: 'Evaluador', icon: Activity, badge: `${countGanancia} en ganancia`, permiso: 'evaluador.ver' },
-    { paso: 9, to: '/simulador', label: 'Simulador', icon: TrendingUp, badge: 'Qué pasaría si...', permiso: 'simulador.ver' },
+    { paso: 6, to: '/globales', label: 'Costos globales', icon: Globe, badge: resumenGlobal ? 'Costos de la compañía' : 'Configura globales', permiso: 'globales.ver' },
+    { paso: 7, to: '/convenios', label: 'Convenios', icon: Stethoscope, badge: 'Tarifas por EPS', permiso: 'convenios.ver' },
+    { paso: 8, to: '/volumenes', label: 'Volúmenes', icon: BarChart3, badge: totalVolumen > 0 ? `${totalVolumen.toLocaleString('es-CO', { maximumFractionDigits: 0 })} pacientes/mes` : 'Configura volúmenes', permiso: 'volumenes.ver' },
+    { paso: 9, to: '/evaluador', label: 'Evaluador', icon: Activity, badge: `${countGanancia} en ganancia`, permiso: 'evaluador.ver' },
+    { paso: 10, to: '/simulador', label: 'Simulador', icon: TrendingUp, badge: 'Qué pasaría si...', permiso: 'simulador.ver' },
   ];
   const pasosVisibles = pasos.filter((tab) => tienePermiso(tab.permiso));
 
@@ -250,7 +264,7 @@ export default function Dashboard() {
           <li><strong>Estado general:</strong> indica si la sede está rentable o si hay procedimientos en pérdida.</li>
         </ul>
         <p>
-          Ruta recomendada: 1 Sedes, 2 Personal, 3 Exámenes, 4 Insumos, 5 Equipos, 6 Convenios, 7 Volúmenes, 8 Evaluador y 9 Simulador.
+          Ruta recomendada: 1 Sedes, 2 Personal, 3 Exámenes, 4 Insumos, 5 Equipos, 6 Costos globales, 7 Convenios, 8 Volúmenes, 9 Evaluador y 10 Simulador.
         </p>
       </AyudaPantalla>
 
@@ -455,7 +469,7 @@ export default function Dashboard() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">Ruta de trabajo</p>
           <h3 className="mt-1 text-xl font-bold text-slate-900">Paso a paso antes de simular</h3>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">
-            Completa los pasos 1 a 7 para cargar los datos del modelo, revisa el margen en el Evaluador (8) y prueba escenarios en el Simulador (9).
+            Completa los pasos 1 a 8 para cargar los datos del modelo, revisa el margen en el Evaluador (9) y prueba escenarios en el Simulador (10).
           </p>
         </div>
 

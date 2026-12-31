@@ -15,6 +15,7 @@ export default function DetalleCargoSedesModal({ rol, detalle, loading, error, o
   const datos = detalle || null;
   const sedes = datos?.sedes || [];
   const esHonorario = datos?.rol?.metodoCosto === 'fijo_examen';
+  const esDirecto = datos?.rol?.metodoCosto === 'minutos';
   const esCostoExamen = datos?.tipoValor === 'costo_examen';
 
   return (
@@ -67,7 +68,7 @@ export default function DetalleCargoSedesModal({ rol, detalle, loading, error, o
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-400">
-                  {esHonorario ? 'Honorarios por exámenes' : esCostoExamen ? 'Total por exámenes' : 'Total distribuido'}
+                  {esHonorario ? 'Honorarios por exámenes' : esDirecto ? 'Costo directo + indirecto' : esCostoExamen ? 'Total por exámenes' : 'Total distribuido'}
                 </p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{formatearMoneda(datos.total)}</p>
               </div>
@@ -95,6 +96,8 @@ export default function DetalleCargoSedesModal({ rol, detalle, loading, error, o
                   <tr>
                     <th className="px-3 py-2">Sede</th>
                     <th className="px-3 py-2 text-right">Volumen mensual</th>
+                    {esDirecto && <th className="px-3 py-2 text-right">Directo</th>}
+                    {esDirecto && <th className="px-3 py-2 text-right">Indirecto</th>}
                     <th className="px-3 py-2 text-right">% del cargo</th>
                     <th className="px-3 py-2 text-right">Valor</th>
                   </tr>
@@ -104,6 +107,8 @@ export default function DetalleCargoSedesModal({ rol, detalle, loading, error, o
                     <tr key={sede.id} className="border-t border-slate-100">
                       <td className="px-3 py-2 font-medium text-slate-800">{sede.nombre}</td>
                       <td className="px-3 py-2 text-right">{formatearNumero(sede.volumen)}</td>
+                      {esDirecto && <td className="px-3 py-2 text-right">{formatearMoneda(sede.directo)}</td>}
+                      {esDirecto && <td className="px-3 py-2 text-right">{formatearMoneda(sede.indirecto)}</td>}
                       <td className="px-3 py-2 text-right">{porcentaje(sede.porcentaje)}</td>
                       <td className="px-3 py-2 text-right font-semibold text-slate-800">{formatearMoneda(sede.valor)}</td>
                     </tr>
@@ -113,6 +118,16 @@ export default function DetalleCargoSedesModal({ rol, detalle, loading, error, o
                   <tr>
                     <td className="px-3 py-2">Total</td>
                     <td className="px-3 py-2 text-right">{formatearNumero(sedes.reduce((suma, sede) => suma + sede.volumen, 0))}</td>
+                    {esDirecto && (
+                      <td className="px-3 py-2 text-right">
+                        {formatearMoneda(sedes.reduce((suma, sede) => suma + (Number(sede.directo) || 0), 0))}
+                      </td>
+                    )}
+                    {esDirecto && (
+                      <td className="px-3 py-2 text-right">
+                        {formatearMoneda(sedes.reduce((suma, sede) => suma + (Number(sede.indirecto) || 0), 0))}
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-right">{datos.total > 0 ? '100,00 %' : '0,00 %'}</td>
                     <td className="px-3 py-2 text-right">{formatearMoneda(datos.total)}</td>
                   </tr>
@@ -127,9 +142,11 @@ export default function DetalleCargoSedesModal({ rol, detalle, loading, error, o
               </p>
             )}
 
-            {!esHonorario && esCostoExamen && (
+            {!esHonorario && esDirecto && (
               <p className="mt-3 text-[11px] leading-5 text-slate-500">
-                El valor por sede corresponde al costo generado por los minutos asignados a los exámenes; puede ser distinto del salario mensual.
+                El costo directo se calcula con los minutos en exámenes y el volumen de cada sede. El costo indirecto es la diferencia
+                entre el costo mensual del cargo y el costo directo; se reparte entre sus sedes por participación directa (o por volumen
+                si no tiene minutos).
               </p>
             )}
           </>

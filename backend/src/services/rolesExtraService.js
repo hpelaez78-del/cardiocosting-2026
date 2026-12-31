@@ -2,14 +2,17 @@
  * Obtiene los minutos de todos los roles directos por examen.
  * Devuelve un Map: examen_id -> [{ rolId, minutos }, ...].
  */
-const obtenerMapaMinutosRoles = async (client) => {
-  const result = await client.query(`
-    SELECT erm.examen_id, erm.rol_id, erm.minutos
-    FROM examen_roles_minutos erm
-    JOIN personal_cargos pc ON pc.id = erm.rol_id
-    JOIN categorias_personal cp ON cp.id = pc.categoria_id
-    WHERE cp.metodo_costo = 'minutos';
-  `);
+const obtenerMapaMinutosRoles = async (client, sedeId = null) => {
+  const result = await client.query(
+    `SELECT erm.examen_id, erm.rol_id, erm.minutos
+     FROM examen_roles_minutos erm
+     JOIN personal_cargos pc ON pc.id = erm.rol_id
+     JOIN categorias_personal cp ON cp.id = pc.categoria_id
+     ${sedeId ? 'JOIN personal_cargos_sedes ps ON ps.rol_id = erm.rol_id' : ''}
+     WHERE cp.metodo_costo = 'minutos'
+       ${sedeId ? 'AND ps.sede_id = $1' : ''};`,
+    sedeId ? [sedeId] : []
+  );
 
   return result.rows.reduce((mapa, fila) => {
     const clave = String(fila.examen_id);
@@ -26,14 +29,16 @@ const obtenerMapaMinutosRoles = async (client) => {
   }, new Map());
 };
 
-const obtenerMapaHonorarios = async (client) => {
-  const result = await client.query(`
-    SELECT eh.examen_id, eh.rol_id, eh.costo_fijo
-    FROM examen_honorarios eh
-    JOIN personal_cargos pc ON pc.id = eh.rol_id
-    JOIN categorias_personal cp ON cp.id = pc.categoria_id
-    WHERE cp.metodo_costo = 'fijo_examen';
-  `);
+const obtenerMapaHonorarios = async (client, sedeId = null) => {
+  const result = await client.query(
+    `SELECT eh.examen_id, eh.rol_id, eh.costo_fijo, eh.sede_id
+     FROM examen_honorarios eh
+     JOIN personal_cargos pc ON pc.id = eh.rol_id
+     JOIN categorias_personal cp ON cp.id = pc.categoria_id
+     WHERE cp.metodo_costo = 'fijo_examen'
+       ${sedeId ? 'AND eh.sede_id = $1' : ''};`,
+    sedeId ? [sedeId] : []
+  );
 
   return result.rows.reduce((mapa, fila) => {
     const clave = String(fila.examen_id);

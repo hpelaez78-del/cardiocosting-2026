@@ -7,6 +7,13 @@ import MonedaInput from '../components/MonedaInput';
 import { useAuth } from '../context/AuthContext';
 import { formatearMoneda, formatearNumero } from '../utils/formato';
 
+const claveHonorario = (rolId, sedeId) => `${rolId}|${sedeId}`;
+
+const sedesDeRol = (rol) =>
+  Array.isArray(rol?.sedes)
+    ? rol.sedes.map((sede) => (typeof sede === 'string' ? { id: sede, nombre: sede } : sede))
+    : [];
+
 const examenVacio = () => ({
   id: '',
   codigo_cups: '',
@@ -45,13 +52,25 @@ export default function Examenes() {
     (rol) => !Object.prototype.hasOwnProperty.call(rolesExamen, rol.id)
   );
   const rolesHonorariosAsignados = rolesHonorarios.filter((rol) =>
-    Object.prototype.hasOwnProperty.call(honorariosExamen, rol.id)
+    sedesDeRol(rol).some((sede) =>
+      Object.prototype.hasOwnProperty.call(
+        honorariosExamen,
+        claveHonorario(rol.id, sede.id)
+      )
+    )
   );
   const rolesHonorariosDisponibles = rolesHonorarios.filter(
-    (rol) => !Object.prototype.hasOwnProperty.call(honorariosExamen, rol.id)
+    (rol) =>
+      sedesDeRol(rol).length > 0 &&
+      !sedesDeRol(rol).some((sede) =>
+        Object.prototype.hasOwnProperty.call(
+          honorariosExamen,
+          claveHonorario(rol.id, sede.id)
+        )
+      )
   );
-  const totalHonorariosExamen = rolesHonorarios.reduce(
-    (suma, rol) => suma + (Number(honorariosExamen[rol.id]) || 0),
+  const totalHonorariosExamen = Object.values(honorariosExamen).reduce(
+    (suma, valor) => suma + (Number(valor) || 0),
     0
   );
 
@@ -112,13 +131,30 @@ export default function Examenes() {
 
   const agregarHonorario = (id) => {
     if (!id) return;
-    setHonorariosExamen((actual) => ({ ...actual, [id]: '' }));
+    const rol = rolesHonorarios.find((item) => item.id === id);
+    const sedes = sedesDeRol(rol);
+    if (sedes.length === 0) return;
+
+    setHonorariosExamen((actual) => {
+      const copia = { ...actual };
+      for (const sede of sedes) {
+        const clave = claveHonorario(id, sede.id);
+        if (!Object.prototype.hasOwnProperty.call(copia, clave)) {
+          copia[clave] = '';
+        }
+      }
+      return copia;
+    });
   };
 
   const quitarHonorario = (id) => {
     setHonorariosExamen((actual) => {
       const copia = { ...actual };
-      delete copia[id];
+      Object.keys(copia).forEach((clave) => {
+        if (clave.startsWith(`${id}|`)) {
+          delete copia[clave];
+        }
+      });
       return copia;
     });
   };
@@ -153,11 +189,15 @@ export default function Examenes() {
             .filter((rol) => rol.minutos > 0);
 
           const honorarios = rolesHonorarios
-            .map((rol) => ({
-              rol_id: rol.id,
-              costo_fijo: Number(honorariosExamen[rol.id]) || 0,
-            }))
-            .filter((rol) => rol.costo_fijo > 0);
+            .flatMap((rol) =>
+              sedesDeRol(rol).map((sede) => ({
+                rol_id: rol.id,
+                sede_id: sede.id,
+                costo_fijo:
+                  Number(honorariosExamen[claveHonorario(rol.id, sede.id)]) || 0,
+              }))
+            )
+            .filter((item) => item.costo_fijo > 0);
 
           await api.put(`/examenes/${encodeURIComponent(savedId)}/roles`, {
             roles,
@@ -202,8 +242,8 @@ export default function Examenes() {
 
     const mapaHonorarios = {};
     (Array.isArray(examen.honorarios) ? examen.honorarios : []).forEach((rol) => {
-      if (Number(rol.costo_fijo) > 0) {
-        mapaHonorarios[rol.rol_id] = rol.costo_fijo;
+      if (Number(rol.costo_fijo) > 0 && rol.sede_id) {
+        mapaHonorarios[claveHonorario(rol.rol_id, rol.sede_id)] = rol.costo_fijo;
       }
     });
     setHonorariosExamen(mapaHonorarios);
@@ -252,7 +292,7 @@ export default function Examenes() {
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>ID, CUPS y nombre:</strong> datos maestros del examen.</li>
           <li><strong>Personal directo:</strong> elige el rol desde Personal y escribe los minutos por examen. El costo por minuto se toma de Personal.</li>
-          <li><strong>Honorarios:</strong> elige el rol de honorarios y escribe su costo fijo por examen.</li>
+          <li><strong>Honorarios:</strong> elige el rol de honorarios y escribe su costo fijo por examen y por sede.</li>
           <li><strong>Insumos:</strong> se toman de <Link to="/insumos" className="font-semibold text-sky-700 underline">Insumos</Link>.</li>
           <li><strong>Depreciación:</strong> se toma de <Link to="/equipos" className="font-semibold text-sky-700 underline">Equipos</Link>.</li>
           <li><strong>Tarifas:</strong> se toman de <Link to="/convenios" className="font-semibold text-sky-700 underline">Convenios</Link>.</li>
@@ -398,10 +438,10 @@ export default function Examenes() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-800">
-                  Honorarios fijos por examen
+                  Honorarios fijos por examen y sede
                 </p>
                 <p className="mt-1 text-xs leading-5 text-cyan-800">
-                  Elige el rol de honorarios desde Personal y escribe su <strong>costo fijo en pesos (COP)</strong> por examen.
+                  Elige el rol de honorarios desde Personal y escribe su <strong>costo fijo en pesos (COP)</strong> por examen y por sede.
                 </p>
               </div>
               <p className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-cyan-900 ring-1 ring-cyan-200">
@@ -415,6 +455,12 @@ export default function Examenes() {
               </p>
             )}
 
+            {rolesCargados && rolesHonorarios.length > 0 && rolesHonorariosDisponibles.length === 0 && rolesHonorariosAsignados.length === 0 && (
+              <p className="mt-3 rounded-lg border border-cyan-200 bg-white p-3 text-xs text-slate-600">
+                Los roles de honorarios no tienen sedes asignadas. Asígnales sedes en <Link to="/personal" className="font-semibold text-cyan-700 underline">Personal</Link>.
+              </p>
+            )}
+
             {rolesCargados && rolesHonorarios.length > 0 && (
               <>
                 <label className="mt-3 flex flex-col gap-1 md:w-96">
@@ -424,7 +470,7 @@ export default function Examenes() {
                     onChange={(event) => agregarHonorario(event.target.value)}
                     disabled={rolesHonorariosDisponibles.length === 0}
                     aria-label="Agregar rol de honorarios al examen"
-                    title="Selecciona un rol de honorarios para asociarlo a este examen y luego escribe su costo fijo."
+                    title="Selecciona un rol de honorarios para asociarlo a este examen y luego escribe su costo fijo por sede."
                     className="rounded border border-cyan-200 bg-white p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <option value="">
@@ -436,34 +482,63 @@ export default function Examenes() {
                   </select>
                 </label>
 
-                <div className="mt-3 space-y-2">
+                <div className="mt-3 space-y-3">
                   {rolesHonorariosAsignados.length === 0 ? (
                     <p className="text-xs text-slate-600">Ningún honorario asociado a este examen.</p>
                   ) : (
-                    rolesHonorariosAsignados.map((rol) => (
-                      <div key={rol.id} className="grid items-end gap-2 rounded-xl border border-cyan-200 bg-white p-3 md:grid-cols-[1fr_220px_auto]">
-                        <div>
-                          <p className="text-sm font-semibold text-slate-800">{rol.cargo || rol.id}</p>
-                          <p className="text-[10px] uppercase tracking-[0.12em] text-cyan-700">Honorarios</p>
+                    rolesHonorariosAsignados.map((rol) => {
+                      const sedesRol = sedesDeRol(rol);
+                      return (
+                        <div key={rol.id} className="rounded-xl border border-cyan-200 bg-white p-3">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-semibold text-slate-800">{rol.cargo || rol.id}</p>
+                              <p className="text-[10px] uppercase tracking-[0.12em] text-cyan-700">Honorarios por sede</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => quitarHonorario(rol.id)}
+                              title="Quitar este honorario del examen en todas sus sedes."
+                              aria-label={`Quitar ${rol.cargo || rol.id}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2 py-1.5 text-xs text-rose-600 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Quitar
+                            </button>
+                          </div>
+
+                          {sedesRol.length === 0 ? (
+                            <p className="mt-2 text-xs text-rose-600">
+                              Este rol no tiene sedes asignadas en Personal.
+                            </p>
+                          ) : (
+                            <div className="mt-3 grid gap-2 md:grid-cols-2">
+                              {sedesRol.map((sede) => {
+                                const clave = claveHonorario(rol.id, sede.id);
+                                return (
+                                  <label key={clave} className="flex flex-col gap-1">
+                                    <span className="text-xs font-medium text-slate-500">{sede.nombre}</span>
+                                    <MonedaInput
+                                      title={`Costo fijo del rol ${rol.cargo || rol.id} en ${sede.nombre} para este examen.`}
+                                      aria-label={`Costo fijo de ${rol.cargo || rol.id} en ${sede.nombre}`}
+                                      placeholder="0,00"
+                                      value={honorariosExamen[clave] ?? ''}
+                                      onChange={(valor) =>
+                                        setHonorariosExamen((actual) => ({
+                                          ...actual,
+                                          [clave]: valor,
+                                        }))
+                                      }
+                                      className="w-full rounded border border-cyan-200 bg-cyan-50/40 p-2 text-slate-800"
+                                    />
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-xs font-medium text-slate-500">Costo fijo por examen (COP)</span>
-                          <MonedaInput
-                            title={`Costo fijo del rol ${rol.cargo || rol.id} en este examen. No se calcula por minutos.`}
-                            aria-label={`Costo fijo por examen de ${rol.cargo || rol.id}`}
-                            placeholder="0,00"
-                            value={honorariosExamen[rol.id] ?? ''}
-                            onChange={(valor) =>
-                              setHonorariosExamen((actual) => ({ ...actual, [rol.id]: valor }))
-                            }
-                            className="w-full rounded border border-cyan-200 bg-cyan-50/40 p-2 text-slate-800"
-                          />
-                        </label>
-                        <button type="button" onClick={() => quitarHonorario(rol.id)} title="Quitar este honorario del examen." aria-label={`Quitar ${rol.cargo || rol.id}`} className="inline-flex items-center justify-center rounded-lg border border-rose-300 bg-white p-2 text-rose-600 hover:bg-rose-50">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </>

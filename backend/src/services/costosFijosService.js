@@ -32,7 +32,7 @@ const construirCostosFijosPorRubro = ({
   );
   const totales = new Map();
 
-  const asegurarRubro = (rubroId, valor, origen) => {
+  const asegurarRubro = (rubroId, valor, origen, metadatos = null) => {
     const monto = Number(valor) || 0;
     if (monto === 0) return;
 
@@ -40,9 +40,9 @@ const construirCostosFijosPorRubro = ({
     const clave = String(rubroId);
     const actual = totales.get(clave) || {
       rubroId: clave,
-      rubroNombre: rubro?.nombre || clave,
-      grupo: rubro?.grupo || GRUPOS_BASE[clave] || 'Otros',
-      orden: Number(rubro?.orden) || 999,
+      rubroNombre: rubro?.nombre || metadatos?.nombre || clave,
+      grupo: rubro?.grupo || metadatos?.grupo || GRUPOS_BASE[clave] || 'Otros',
+      orden: Number(rubro?.orden) || metadatos?.orden || 999,
       valorMensual: 0,
       origenes: [],
     };
@@ -74,6 +74,19 @@ const construirCostosFijosPorRubro = ({
   for (const adicional of adicionales) {
     asegurarRubro(adicional.rubro_id, adicional.valor_mensual, 'Costo adicional');
   }
+
+  asegurarRubro(
+    'indirectos_personal_directo',
+    sede.indirectos_personal ?? sede.indirectosPersonal,
+    'Personal directo indirecto',
+    { nombre: 'Indirectos de personal directo', grupo: 'Personal', orden: 14 }
+  );
+  asegurarRubro(
+    'costos_globales_distribuidos',
+    sede.costos_globales ?? sede.costosGlobales,
+    'Costos globales',
+    { nombre: 'Costos globales distribuidos', grupo: 'Administrativo', orden: 30 }
+  );
 
   return Array.from(totales.values()).sort((a, b) => {
     const grupoA = ORDEN_GRUPOS.indexOf(a.grupo);

@@ -19,6 +19,8 @@ const { obtenerFormulas } = require('../services/formulaService');
 const { obtenerHorasMesDirectos } = require('../services/catalogosService');
 const { obtenerNominaAdministrativaPorSede } = require('../services/nominaAdminService');
 const { obtenerDepreciacionPorExamen } = require('../services/equiposService');
+const { obtenerCostosPersonalDirecto } = require('../services/personalIndirectoService');
+const { obtenerCostosGlobalesDistribuidos } = require('../services/costosGlobalesService');
 const { responderError } = require('../utils/httpErrors');
 const { validarNumero, errorValidacion } = require('../utils/validators');
 
@@ -172,9 +174,27 @@ const simularEscenario = async (req, res) => {
 
     const explicitos = await obtenerVolumenesExplicitos(pool, sedeBase.id);
     const examenesConPesos = construirPesosVolumen(examenesRes.rows, explicitos);
-    const minutosRolesMap = await obtenerMapaMinutosRoles(pool);
-    const honorariosMap = await obtenerMapaHonorarios(pool);
-    const depreciacionMap = await obtenerDepreciacionPorExamen(pool);
+    const [
+      minutosRolesMap,
+      honorariosMap,
+      depreciacionMap,
+      costosDirectos,
+      costosGlobales,
+    ] = await Promise.all([
+      obtenerMapaMinutosRoles(pool, String(sedeBase.id)),
+      obtenerMapaHonorarios(pool, String(sedeBase.id)),
+      obtenerDepreciacionPorExamen(pool),
+      obtenerCostosPersonalDirecto(pool),
+      obtenerCostosGlobalesDistribuidos(pool, {
+        sedeId: String(sedeBase.id),
+        volumenSimulado: sedeSimulada.volumen,
+      }),
+    ]);
+
+    sedeSimulada.indirectos_personal =
+      costosDirectos.porSede.get(String(sedeBase.id))?.indirecto || 0;
+    sedeSimulada.costos_globales =
+      costosGlobales.porSede.get(String(sedeBase.id)) || 0;
 
     const examenesConVolumen = distribuirVolumenSedeEntero(
       examenesConPesos,

@@ -36,7 +36,16 @@ const getReferencias = async (req, res) => {
            p.categoria_id,
            c.nombre AS categoria_nombre,
            c.metodo_costo,
-           p.sede_id
+           p.sede_id,
+           COALESCE((
+             SELECT json_agg(
+               json_build_object('id', ps.sede_id, 'nombre', ps_sede.nombre)
+               ORDER BY ps_sede.nombre
+             )
+             FROM personal_cargos_sedes ps
+             JOIN sedes ps_sede ON ps_sede.id = ps.sede_id
+             WHERE ps.rol_id = p.id
+           ), '[]'::json) AS sedes
          FROM personal_cargos p
          LEFT JOIN categorias_personal c ON c.id = p.categoria_id
          ORDER BY p.cargo ASC;`

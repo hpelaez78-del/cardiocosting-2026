@@ -23,6 +23,7 @@ const {
   getPersonal,
   getDistribucionPersonalSede,
   updatePersonal,
+  updatePersonalSedes,
   deletePersonal,
 } = require('../controllers/personalController');
 const { evaluarSede } = require('../controllers/evaluadorController');
@@ -56,6 +57,12 @@ const {
   updateEquipo,
   deleteEquipo,
 } = require('../controllers/equiposController');
+const {
+  getCostosGlobales,
+  createCostoGlobal,
+  updateCostoGlobal,
+  deleteCostoGlobal,
+} = require('../controllers/costosGlobalesController');
 const { listarAuditoria } = require('../controllers/auditoriaController');
 const {
   getUsuarios,
@@ -144,6 +151,7 @@ router.get(
 );
 router.post('/personal', verificarPermiso('personal.editar'), createPersonal);
 router.put('/personal/:id', verificarPermiso('personal.editar'), updatePersonal);
+router.put('/personal/:id/sedes', verificarPermiso('personal.editar'), updatePersonalSedes);
 router.delete('/personal/:id', verificarPermiso('personal.editar'), deletePersonal);
 
 // Evaluador y simulador.
@@ -179,6 +187,12 @@ router.get('/equipos', verificarPermiso('equipos.ver'), getEquipos);
 router.post('/equipos', verificarPermiso('equipos.editar'), createEquipo);
 router.put('/equipos/:id', verificarPermiso('equipos.editar'), updateEquipo);
 router.delete('/equipos/:id', verificarPermiso('equipos.editar'), deleteEquipo);
+
+// Costos globales de la compañía.
+router.get('/costos-globales', verificarPermiso('globales.ver'), getCostosGlobales);
+router.post('/costos-globales', verificarPermiso('globales.editar'), createCostoGlobal);
+router.put('/costos-globales/:id', verificarPermiso('globales.editar'), updateCostoGlobal);
+router.delete('/costos-globales/:id', verificarPermiso('globales.editar'), deleteCostoGlobal);
 
 // Auditoría.
 router.get('/auditoria', verificarPermiso('auditoria.ver'), listarAuditoria);

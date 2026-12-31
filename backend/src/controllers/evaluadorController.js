@@ -19,6 +19,8 @@ const { obtenerHorasMesDirectos, obtenerRubrosCostos } = require('../services/ca
 const { construirCostosFijosPorRubro } = require('../services/costosFijosService');
 const { obtenerNominaAdministrativaPorSede } = require('../services/nominaAdminService');
 const { obtenerDepreciacionPorExamen } = require('../services/equiposService');
+const { obtenerCostosPersonalDirecto } = require('../services/personalIndirectoService');
+const { obtenerCostosGlobalesDistribuidos } = require('../services/costosGlobalesService');
 const { responderError } = require('../utils/httpErrors');
 
 const evaluarSede = async (req, res) => {
@@ -107,9 +109,27 @@ const evaluarSede = async (req, res) => {
       };
     });
 
-    const minutosRolesMap = await obtenerMapaMinutosRoles(pool);
-    const honorariosMap = await obtenerMapaHonorarios(pool);
-    const depreciacionMap = await obtenerDepreciacionPorExamen(pool);
+    const [
+      minutosRolesMap,
+      honorariosMap,
+      depreciacionMap,
+      costosDirectos,
+      costosGlobales,
+    ] = await Promise.all([
+      obtenerMapaMinutosRoles(pool, String(sede.id)),
+      obtenerMapaHonorarios(pool, String(sede.id)),
+      obtenerDepreciacionPorExamen(pool),
+      obtenerCostosPersonalDirecto(pool),
+      obtenerCostosGlobalesDistribuidos(pool),
+    ]);
+
+    const indirectoSede =
+      costosDirectos.porSede.get(String(sede.id))?.indirecto || 0;
+    const costosGlobalesSede =
+      costosGlobales.porSede.get(String(sede.id)) || 0;
+
+    sede.indirectos_personal = indirectoSede;
+    sede.costos_globales = costosGlobalesSede;
     const adicionalesRes = await pool.query(
       `SELECT rubro_id, valor_mensual
        FROM sedes_costos_adicionales
@@ -199,6 +219,9 @@ const evaluarSede = async (req, res) => {
       convenioNombre: convenio?.nombre_eps ?? null,
       volumenTotal: volumenEfectivo,
       nominaAdminPersonal: Number(sede.nomina_admin_personal) || 0,
+      costosIndirectosPersonal: indirectoSede,
+      costosGlobalesDistribuidos: costosGlobalesSede,
+      advertenciasPersonal: costosDirectos.advertencias,
       costosFijosPorRubro,
       costosMinuto: {
         medico: rolesMap.medico ?? 0,

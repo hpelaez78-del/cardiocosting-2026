@@ -6,9 +6,9 @@ export function SedeProvider({ children }) {
   const [sedes, setSedes] = useState([]);
   const [selectedSede, setSelectedSede] = useState(() => {
     try {
-      return localStorage.getItem('selectedSede') || 'ibague';
+      return localStorage.getItem('selectedSede') || '';
     } catch {
-      return 'ibague';
+      return '';
     }
   });
 

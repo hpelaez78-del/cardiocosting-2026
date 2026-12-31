@@ -64,6 +64,16 @@ INSERT INTO config_parametros (clave, valor, descripcion) VALUES
   'horas_mes_directos',
   '182',
   'Horas mensuales usadas para calcular el costo por minuto del personal directo. Valor inicial 182 (42 horas semanales, Ley 2101 de 2021).'
+),
+(
+  'provisiones_pct_default',
+  '52',
+  'Porcentaje de provisiones aplicado por defecto a nuevos cargos directos y administrativos. Los cargos por honorarios no usan provisiones.'
+),
+(
+  'sede_inicial',
+  'ibague',
+  'ID de la sede que se selecciona inicialmente si no hay una sede guardada en el navegador.'
 )
 ON CONFLICT (clave) DO NOTHING;
 

@@ -122,10 +122,14 @@ export default function AppShell() {
         }
 
         const list = Array.isArray(res?.data?.sedes) ? res.data.sedes : [];
+        const parametros = res?.data?.parametros || {};
         setSedes(list);
         setSelectedSede((actual) => {
           if (actual && list.some((sede) => sede.id === actual)) {
             return actual;
+          }
+          if (parametros.sede_inicial && list.some((sede) => sede.id === parametros.sede_inicial)) {
+            return parametros.sede_inicial;
           }
           return list[0]?.id || '';
         });

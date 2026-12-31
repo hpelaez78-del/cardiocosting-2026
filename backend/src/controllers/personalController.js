@@ -5,6 +5,7 @@ const { obtenerFormulas } = require('../services/formulaService');
 const { calcularCostoMinuto } = require('../services/costEngine');
 const {
   obtenerHorasMesDirectos,
+  obtenerProvisionesPctDefault,
   obtenerCategoriaPersonal,
 } = require('../services/catalogosService');
 const { obtenerDistribucionPersonalPorSede } = require('../services/personalDistribucionService');
@@ -121,6 +122,7 @@ const createPersonal = async (req, res) => {
     const metodo = categoria.metodo_costo;
     const esFijo = metodo === 'fijo_examen';
     const esAdminAsignado = metodo === 'nomina_sede';
+    const provDefault = esFijo ? 0 : await obtenerProvisionesPctDefault();
 
     const sueldoBase = esFijo
       ? 0
@@ -134,7 +136,7 @@ const createPersonal = async (req, res) => {
       : validarNumero(body.prov_pct, {
           campo: 'El porcentaje de provisiones',
           opcional: true,
-          defecto: 52,
+          defecto: provDefault,
           max: 100,
         });
     const sedeId = esAdminAsignado ? await validarSede(body.sede_id) : null;
@@ -234,6 +236,7 @@ const updatePersonal = async (req, res) => {
     const metodo = categoria.metodo_costo;
     const esFijo = metodo === 'fijo_examen';
     const esAdminAsignado = metodo === 'nomina_sede';
+    const provDefault = esFijo ? 0 : await obtenerProvisionesPctDefault();
 
     const sueldoBase = esFijo
       ? 0
@@ -242,6 +245,8 @@ const updatePersonal = async (req, res) => {
       ? 0
       : validarNumero(body.prov_pct, {
           campo: 'El porcentaje de provisiones',
+          opcional: true,
+          defecto: provDefault,
           max: 100,
         });
     const sedeId = esAdminAsignado ? await validarSede(body.sede_id) : null;

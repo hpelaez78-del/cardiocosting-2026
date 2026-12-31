@@ -1,9 +1,5 @@
 const pool = require('../config/db');
 
-const VALORES_PARAMETROS_POR_DEFECTO = {
-  horas_mes_directos: '182',
-};
-
 const obtenerParametros = async (client = pool) => {
   const result = await client.query(
     `SELECT clave, valor, descripcion, actualizado_por, updated_at
@@ -16,18 +12,39 @@ const obtenerParametros = async (client = pool) => {
 
 const obtenerMapaParametros = async (client = pool) => {
   const filas = await obtenerParametros(client);
-  return {
-    ...VALORES_PARAMETROS_POR_DEFECTO,
-    ...Object.fromEntries(filas.map((fila) => [fila.clave, fila.valor])),
-  };
+  return Object.fromEntries(filas.map((fila) => [fila.clave, fila.valor]));
+};
+
+const parametroRequerido = (mapa, clave, descripcion) => {
+  if (!(clave in mapa)) {
+    const error = new Error(`Falta configurar el parámetro ${clave} en Configuración → Parámetros.`);
+    error.status = 500;
+    throw error;
+  }
+  return mapa[clave];
 };
 
 const obtenerHorasMesDirectos = async (client = pool) => {
   const mapa = await obtenerMapaParametros(client);
-  const valor = Number(mapa.horas_mes_directos);
+  const valor = Number(parametroRequerido(mapa, 'horas_mes_directos'));
 
   if (!Number.isFinite(valor) || valor <= 0) {
-    return 182;
+    const error = new Error('El parámetro horas_mes_directos no tiene un valor válido.');
+    error.status = 500;
+    throw error;
+  }
+
+  return valor;
+};
+
+const obtenerProvisionesPctDefault = async (client = pool) => {
+  const mapa = await obtenerMapaParametros(client);
+  const valor = Number(parametroRequerido(mapa, 'provisiones_pct_default'));
+
+  if (!Number.isFinite(valor) || valor < 0 || valor > 100) {
+    const error = new Error('El parámetro provisiones_pct_default no tiene un valor válido.');
+    error.status = 500;
+    throw error;
   }
 
   return valor;
@@ -82,10 +99,10 @@ const obtenerRubroCosto = async (id, client = pool) => {
 };
 
 module.exports = {
-  VALORES_PARAMETROS_POR_DEFECTO,
   obtenerParametros,
   obtenerMapaParametros,
   obtenerHorasMesDirectos,
+  obtenerProvisionesPctDefault,
   obtenerCategoriasPersonal,
   obtenerRubrosCostos,
   obtenerCategoriaPersonal,

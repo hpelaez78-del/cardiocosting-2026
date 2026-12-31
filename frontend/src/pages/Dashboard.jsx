@@ -76,7 +76,6 @@ export default function Dashboard() {
       }
 
       const sedeActual = sedes.find((s) => s.id === selectedSede)
-        || sedes.find((s) => s.id === 'ibague')
         || sedes[0]
         || null;
 

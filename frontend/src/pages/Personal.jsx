@@ -10,7 +10,7 @@ const nuevoRolVacio = () => ({
   id: '',
   cargo: '',
   sueldo_base: 0,
-  prov_pct: 52,
+  prov_pct: '',
   categoria_id: '',
   sede_id: '',
 });
@@ -32,13 +32,15 @@ const ETIQUETAS_METODO_CORTO = {
 const esMetodoAdministrativo = (metodo) =>
   metodo === 'nomina_sede' || metodo === 'nomina_distribuida';
 
-const provisionPorDefecto = (metodo) => (metodo === 'fijo_examen' ? 0 : 52);
+const provisionPorDefecto = (metodo, valorPorDefecto) =>
+  metodo === 'fijo_examen' ? 0 : Number(valorPorDefecto) || 0;
 
 export default function Personal() {
   const [personal, setPersonal] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [sedes, setSedes] = useState([]);
-  const [horasDirectos, setHorasDirectos] = useState(182);
+  const [horasDirectos, setHorasDirectos] = useState(0);
+  const [provisionesDefault, setProvisionesDefault] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [savingId, setSavingId] = useState(null);
@@ -66,15 +68,24 @@ export default function Personal() {
         ? referenciasRes.data.sedes
         : [];
       const horas = Number(referenciasRes?.data?.parametros?.horas_mes_directos);
+      const provisiones = Number(referenciasRes?.data?.parametros?.provisiones_pct_default);
 
       setPersonal(Array.isArray(personalRes?.data) ? personalRes.data : []);
       setCategorias(listaCategorias);
       setSedes(listaSedes);
-      setHorasDirectos(Number.isFinite(horas) && horas > 0 ? horas : 182);
-      setNewRol((actual) => ({
-        ...actual,
-        categoria_id: actual.categoria_id || listaCategorias[0]?.id || '',
-      }));
+      setHorasDirectos(Number.isFinite(horas) && horas > 0 ? horas : 0);
+      setProvisionesDefault(Number.isFinite(provisiones) ? provisiones : 0);
+      setNewRol((actual) => {
+        const categoriaId = actual.categoria_id || listaCategorias[0]?.id || '';
+        const metodo = listaCategorias.find((categoria) => categoria.id === categoriaId)?.metodo_costo || 'minutos';
+        return {
+          ...actual,
+          categoria_id: categoriaId,
+          prov_pct: actual.prov_pct === ''
+            ? provisionPorDefecto(metodo, Number.isFinite(provisiones) ? provisiones : 0)
+            : actual.prov_pct,
+        };
+      });
       setError('');
     } catch (err) {
       setError(err?.response?.data?.error || 'No se pudo cargar el personal.');
@@ -151,8 +162,8 @@ export default function Personal() {
     setNewRol((current) => {
       const metodoAnterior = categoriaDe(current.categoria_id)?.metodo_costo || 'minutos';
       const provisiones =
-        Number(current.prov_pct) === provisionPorDefecto(metodoAnterior)
-          ? provisionPorDefecto(nuevoMetodo)
+        Number(current.prov_pct) === provisionPorDefecto(metodoAnterior, provisionesDefault)
+          ? provisionPorDefecto(nuevoMetodo, provisionesDefault)
           : current.prov_pct;
 
       return {
@@ -201,8 +212,8 @@ export default function Personal() {
 
         const metodoAnterior = metodoDe(item);
         const provisiones =
-          Number(item.prov_pct) === provisionPorDefecto(metodoAnterior)
-            ? provisionPorDefecto(nuevoMetodo)
+          Number(item.prov_pct) === provisionPorDefecto(metodoAnterior, provisionesDefault)
+            ? provisionPorDefecto(nuevoMetodo, provisionesDefault)
             : item.prov_pct;
 
         return {
@@ -230,7 +241,7 @@ export default function Personal() {
           <li><strong>Honorarios (método fijo por examen):</strong> su costo es un valor fijo por examen, configurado en Exámenes → Honorarios fijos. No se calcula por minutos.</li>
           <li><strong>Administrativos (nómina distribuida por volumen):</strong> su sueldo con provisiones forma un pool global que se reparte entre todas las sedes según su volumen. No requiere seleccionar una sede ni se asigna por minutos a exámenes.</li>
           <li><strong>Nómina de sede:</strong> método de compatibilidad para categorías anteriores; suma la nómina del rol a una sola sede.</li>
-          <li><strong>Horas mensuales globales:</strong> se configuran en Configuración → Parámetros de costos. Inicialmente 182 horas, equivalentes a 42 horas semanales.</li>
+          <li><strong>Horas mensuales globales:</strong> se configuran en Configuración → Parámetros de costos. Valor actual: {horasDirectos} horas/mes.</li>
           <li><strong>Nómina administrativa:</strong> se calcula con los salarios del personal Administrativo. La nómina admin base manual fue reemplazada y se dejó en $0 para evitar duplicidad.</li>
           <li><strong>Ver por sede:</strong> cada cargo tiene un botón que muestra cuánto representa en cada sede, en porcentaje y valor. En los cargos administrativos es la nómina distribuida por volumen; en directos y honorarios es el costo generado por sus minutos u honorarios y el volumen de cada sede.</li>
         </ul>

@@ -13,7 +13,7 @@ const DEFINICIONES = {
     variables: [
       { clave: 'sueldo_base', nombre: 'Sueldo base mensual', descripcion: 'Valor mensual del rol directo.' },
       { clave: 'provisiones_pct', nombre: 'Provisiones %', descripcion: 'Porcentaje de provisiones sobre el sueldo del personal directo.' },
-      { clave: 'horas_mes', nombre: 'Horas mensuales globales', descripcion: 'Horas mensuales globales de Configuración para el personal directo (inicialmente 182).' },
+      { clave: 'horas_mes', nombre: 'Horas mensuales globales', descripcion: 'Horas mensuales globales configuradas en Parámetros para el personal directo.' },
     ],
   },
   costo_personal: {

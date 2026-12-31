@@ -384,27 +384,52 @@ const updateParametro = async (req, res) => {
   const { clave } = req.params;
 
   try {
-    if (clave !== 'horas_mes_directos') {
+    let valor;
+    let descripcion;
+
+    if (clave === 'horas_mes_directos') {
+      const horas = validarNumero(req.body?.valor, {
+        campo: 'Las horas mensuales de personal directo',
+        min: 1,
+        max: 744,
+        entero: true,
+      });
+      valor = String(horas);
+      descripcion = 'Horas mensuales usadas para calcular el costo por minuto del personal directo.';
+    } else if (clave === 'provisiones_pct_default') {
+      const provisiones = validarNumero(req.body?.valor, {
+        campo: 'El porcentaje de provisiones por defecto',
+        min: 0,
+        max: 100,
+      });
+      valor = String(provisiones);
+      descripcion = 'Porcentaje de provisiones aplicado por defecto a nuevos cargos directos y administrativos.';
+    } else if (clave === 'sede_inicial') {
+      const sedeId = validarTexto(req.body?.valor, {
+        campo: 'La sede inicial',
+        max: 20,
+      });
+      const sede = await pool.query('SELECT id FROM sedes WHERE id = $1;', [sedeId]);
+      if (sede.rows.length === 0) {
+        throw errorValidacion('La sede inicial indicada no existe.');
+      }
+      valor = sedeId;
+      descripcion = 'ID de la sede que se selecciona inicialmente si no hay una sede guardada en el navegador.';
+    } else {
       return res.status(404).json({ error: 'Parámetro de costos no encontrado' });
     }
 
-    const horas = validarNumero(req.body?.valor, {
-      campo: 'Las horas mensuales de personal directo',
-      min: 1,
-      max: 744,
-      entero: true,
-    });
-
     const result = await pool.query(
       `INSERT INTO config_parametros (clave, valor, descripcion, actualizado_por, updated_at)
-       VALUES ($1, $2, 'Horas mensuales usadas para calcular el costo por minuto del personal directo.', $3, CURRENT_TIMESTAMP)
+       VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
        ON CONFLICT (clave)
        DO UPDATE SET
          valor = EXCLUDED.valor,
+         descripcion = EXCLUDED.descripcion,
          actualizado_por = EXCLUDED.actualizado_por,
          updated_at = CURRENT_TIMESTAMP
        RETURNING clave, valor, descripcion, actualizado_por, updated_at;`,
-      [clave, String(horas), req.usuario.id]
+      [clave, valor, descripcion, req.usuario.id]
     );
 
     return res.json({

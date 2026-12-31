@@ -67,6 +67,9 @@ const createSede = async (req, res) => {
   }
 };
 
+// El total fijo de cada sede incluye los cuatro costos base, los costos
+// adicionales clasificados por rubro y la nómina administrativa del personal
+// con categoría Administrativos asignada a la sede.
 const getSedes = async (req, res) => {
   try {
     const result = await pool.query(`

@@ -63,6 +63,18 @@ const {
 } = require('../controllers/rolesController');
 const { getFormulas, updateFormula } = require('../controllers/formulasController');
 const { getReferencias } = require('../controllers/referenciasController');
+const {
+  getCategoriasPersonal,
+  createCategoriaPersonal,
+  updateCategoriaPersonal,
+  deleteCategoriaPersonal,
+  getRubrosCostos,
+  createRubroCosto,
+  updateRubroCosto,
+  deleteRubroCosto,
+  getParametros,
+  updateParametro,
+} = require('../controllers/catalogosController');
 
 // Todas las rutas de este router requieren sesión válida.
 router.use(verificarToken);
@@ -164,5 +176,19 @@ router.get('/permisos', verificarPermiso('roles.ver'), getPermisos);
 // Configuración: fórmulas de costos.
 router.get('/formulas', verificarPermiso('formulas.ver'), getFormulas);
 router.put('/formulas/:clave', verificarPermiso('formulas.editar'), updateFormula);
+
+// Configuración: parámetros de costos.
+router.get('/parametros', verificarPermiso('parametros.ver'), getParametros);
+router.put('/parametros/:clave', verificarPermiso('parametros.editar'), updateParametro);
+
+// Configuración: catálogos de categorías de personal y rubros de costos.
+router.get('/categorias-personal', verificarPermiso('catalogos.ver'), getCategoriasPersonal);
+router.post('/categorias-personal', verificarPermiso('catalogos.editar'), createCategoriaPersonal);
+router.put('/categorias-personal/:id', verificarPermiso('catalogos.editar'), updateCategoriaPersonal);
+router.delete('/categorias-personal/:id', verificarPermiso('catalogos.editar'), deleteCategoriaPersonal);
+router.get('/rubros-costos', verificarPermiso('catalogos.ver'), getRubrosCostos);
+router.post('/rubros-costos', verificarPermiso('catalogos.editar'), createRubroCosto);
+router.put('/rubros-costos/:id', verificarPermiso('catalogos.editar'), updateRubroCosto);
+router.delete('/rubros-costos/:id', verificarPermiso('catalogos.editar'), deleteRubroCosto);
 
 module.exports = router;

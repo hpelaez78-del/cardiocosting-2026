@@ -1,5 +1,10 @@
 const pool = require('../config/db');
 const { responderError } = require('../utils/httpErrors');
+const {
+  obtenerCategoriasPersonal,
+  obtenerRubrosCostos,
+  obtenerMapaParametros,
+} = require('../services/catalogosService');
 
 /**
  * Datos mínimos de referencia para selectores y formularios.
@@ -7,7 +12,15 @@ const { responderError } = require('../utils/httpErrors');
  */
 const getReferencias = async (req, res) => {
   try {
-    const [sedesRes, examenesRes, conveniosRes, rolesRes] = await Promise.all([
+    const [
+      sedesRes,
+      examenesRes,
+      conveniosRes,
+      rolesRes,
+      categorias,
+      rubros,
+      parametros,
+    ] = await Promise.all([
       pool.query('SELECT id, nombre FROM sedes ORDER BY id ASC;'),
       pool.query(
         `SELECT id, codigo_cups, nombre
@@ -16,10 +29,21 @@ const getReferencias = async (req, res) => {
       ),
       pool.query('SELECT id, nombre_eps FROM convenios ORDER BY nombre_eps ASC;'),
       pool.query(
-        `SELECT id, cargo, tipo_vinculacion
-         FROM personal_cargos
-         ORDER BY cargo ASC;`
+        `SELECT
+           p.id,
+           p.cargo,
+           p.tipo_vinculacion,
+           p.categoria_id,
+           c.nombre AS categoria_nombre,
+           c.metodo_costo,
+           p.sede_id
+         FROM personal_cargos p
+         LEFT JOIN categorias_personal c ON c.id = p.categoria_id
+         ORDER BY p.cargo ASC;`
       ),
+      obtenerCategoriasPersonal({ soloActivas: true }),
+      obtenerRubrosCostos({ soloActivos: true }),
+      obtenerMapaParametros(),
     ]);
 
     return res.json({
@@ -27,6 +51,9 @@ const getReferencias = async (req, res) => {
       examenes: examenesRes.rows,
       convenios: conveniosRes.rows,
       rolesPersonal: rolesRes.rows,
+      categoriasPersonal: categorias,
+      rubrosCostos: rubros,
+      parametros,
     });
   } catch (error) {
     return responderError(res, error, 'getReferencias');

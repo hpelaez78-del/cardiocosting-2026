@@ -3,14 +3,9 @@ import { Link } from 'react-router-dom';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
+import MonedaInput from '../components/MonedaInput';
 import { useAuth } from '../context/AuthContext';
-
-const formatCOP = (value) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(Number(value) || 0);
+import { formatearMoneda } from '../utils/formato';
 
 const examenVacio = () => ({
   id: '',
@@ -39,16 +34,21 @@ export default function Examenes() {
   const esAdministrador = tienePermiso('examenes.editar');
   const rolesDirectos = rolesTodos.filter(
     (rol) =>
-      String(rol.tipo_vinculacion || '').toLowerCase() !== 'honorarios' &&
+      String(rol.metodo_costo || '').toLowerCase() === 'minutos' &&
       !['medico', 'asistencial'].includes(String(rol.id).toLowerCase())
   );
   const rolesHonorarios = rolesTodos.filter(
-    (rol) => String(rol.tipo_vinculacion || '').toLowerCase() === 'honorarios'
+    (rol) => String(rol.metodo_costo || '').toLowerCase() === 'fijo_examen'
   );
   const baseHonorarios = rolesTodos.filter(
     (rol) =>
       ['medico', 'asistencial'].includes(String(rol.id).toLowerCase()) &&
-      String(rol.tipo_vinculacion || '').toLowerCase() === 'honorarios'
+      String(rol.metodo_costo || '').toLowerCase() === 'fijo_examen'
+  );
+  const baseAdmin = rolesTodos.filter(
+    (rol) =>
+      ['medico', 'asistencial'].includes(String(rol.id).toLowerCase()) &&
+      String(rol.metodo_costo || '').toLowerCase() === 'nomina_sede'
   );
   const rolesDirectosAsignados = rolesDirectos.filter((rol) =>
     Object.prototype.hasOwnProperty.call(rolesExamen, rol.id)
@@ -320,18 +320,23 @@ export default function Examenes() {
               Los roles base {baseHonorarios.map((rol) => rol.cargo || rol.id).join(', ')} están como honorarios: sus minutos base no se usan para costo; su valor fijo se configura en la sección <strong>Honorarios fijos por examen</strong>.
             </p>
           )}
+          {baseAdmin.length > 0 && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800 md:col-span-4">
+              Los roles base {baseAdmin.map((rol) => rol.cargo || rol.id).join(', ')} están como Administrativos: sus minutos base no se usan para costo; su nómina se suma al costo fijo de la sede seleccionada.
+            </p>
+          )}
 
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-slate-500">Insumos directos (COP)</span>
-            <input type="number" min="0" step="0.01" value={form.costo_insumos_directos} onChange={(event) => cambiarCampo('costo_insumos_directos', event.target.value)} aria-label="Costo de insumos directos" title="Costo estimado de materiales; se usa si el examen no tiene detalle de insumos en el paso 4." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+            <MonedaInput value={form.costo_insumos_directos} onChange={(valor) => cambiarCampo('costo_insumos_directos', valor)} aria-label="Costo de insumos directos" title="Costo estimado de materiales; se usa si el examen no tiene detalle de insumos en el paso 4." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-slate-500">Depreciación equipos (COP)</span>
-            <input type="number" min="0" step="0.01" value={form.costo_depreciacion_equipos} onChange={(event) => cambiarCampo('costo_depreciacion_equipos', event.target.value)} aria-label="Depreciación de equipos" title="Costo mensual prorrateado por uso de equipos." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+            <MonedaInput value={form.costo_depreciacion_equipos} onChange={(valor) => cambiarCampo('costo_depreciacion_equipos', valor)} aria-label="Depreciación de equipos" title="Costo mensual prorrateado por uso de equipos." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-slate-500">Tarifa SOAT de referencia (COP)</span>
-            <input type="number" min="0" step="0.01" value={form.tarifa_soat_referencia} onChange={(event) => cambiarCampo('tarifa_soat_referencia', event.target.value)} aria-label="Tarifa SOAT de referencia" title="Tarifa de referencia; no sobrescribe las tarifas de los convenios." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+            <MonedaInput value={form.tarifa_soat_referencia} onChange={(valor) => cambiarCampo('tarifa_soat_referencia', valor)} aria-label="Tarifa SOAT de referencia" title="Tarifa de referencia; no sobrescribe las tarifas de los convenios." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-slate-500">Volumen global mensual</span>
@@ -421,7 +426,7 @@ export default function Examenes() {
                   </p>
                 </div>
                 <p className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-cyan-900 ring-1 ring-cyan-200">
-                  Total honorarios fijos: {formatCOP(totalHonorariosExamen)}
+                  Total honorarios fijos: {formatearMoneda(totalHonorariosExamen)}
                 </p>
               </div>
 
@@ -462,16 +467,13 @@ export default function Examenes() {
                           </div>
                           <label className="flex flex-col gap-1">
                             <span className="text-xs font-medium text-slate-500">Costo fijo por examen (COP)</span>
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
+                            <MonedaInput
                               title={`Costo fijo del rol ${rol.cargo || rol.id} en este examen. No se calcula por minutos.`}
                               aria-label={`Costo fijo por examen de ${rol.cargo || rol.id}`}
-                              placeholder="Ej. 150000"
+                              placeholder="0,00"
                               value={honorariosExamen[rol.id] ?? ''}
-                              onChange={(event) =>
-                                setHonorariosExamen((actual) => ({ ...actual, [rol.id]: event.target.value }))
+                              onChange={(valor) =>
+                                setHonorariosExamen((actual) => ({ ...actual, [rol.id]: valor }))
                               }
                               className="w-full rounded border border-cyan-200 bg-cyan-50/40 p-2 text-slate-800"
                             />
@@ -526,9 +528,9 @@ export default function Examenes() {
                 <td className="px-3 py-3">{examen.codigo_cups || '-'}</td>
                 <td className="px-3 py-3 text-right">{Number(examen.minutos_medico || 0)}</td>
                 <td className="px-3 py-3 text-right">{Number(examen.minutos_asistencial || 0)}</td>
-                <td className="px-3 py-3 text-right">{formatCOP(examen.costo_insumos_directos)}</td>
-                <td className="px-3 py-3 text-right">{formatCOP(examen.costo_depreciacion_equipos)}</td>
-                <td className="px-3 py-3 text-right">{formatCOP(examen.tarifa_soat_referencia)}</td>
+                <td className="px-3 py-3 text-right">{formatearMoneda(examen.costo_insumos_directos)}</td>
+                <td className="px-3 py-3 text-right">{formatearMoneda(examen.costo_depreciacion_equipos)}</td>
+                <td className="px-3 py-3 text-right">{formatearMoneda(examen.tarifa_soat_referencia)}</td>
                 <td className="px-3 py-3 text-right">{Number(examen.volumen_mes_proyectado || 0)}</td>
                 {esAdministrador && (
                   <td className="px-3 py-3">

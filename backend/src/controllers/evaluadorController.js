@@ -15,6 +15,8 @@ const {
   construirDetallePersonal,
 } = require('../services/rolesExtraService');
 const { obtenerFormulas } = require('../services/formulaService');
+const { obtenerHorasMesDirectos, obtenerRubrosCostos } = require('../services/catalogosService');
+const { construirCostosFijosPorRubro } = require('../services/costosFijosService');
 const { responderError } = require('../utils/httpErrors');
 
 const evaluarSede = async (req, res) => {
@@ -35,6 +37,13 @@ const evaluarSede = async (req, res) => {
            FROM sedes_costos_adicionales ca
            WHERE ca.sede_id = sedes.id
          ), 0) AS otros_costos_fijos,
+         COALESCE((
+           SELECT SUM(p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100))
+           FROM personal_cargos p
+           JOIN categorias_personal c ON c.id = p.categoria_id
+           WHERE p.sede_id = sedes.id
+             AND c.metodo_costo = 'nomina_sede'
+         ), 0) AS nomina_admin_personal,
          volumen_mensual_esperado AS volumen
        FROM sedes
        WHERE id = $1;`,
@@ -47,38 +56,60 @@ const evaluarSede = async (req, res) => {
 
     const sede = sedeRes.rows[0];
     const formulas = await obtenerFormulas();
+    const horasDirectos = await obtenerHorasMesDirectos();
     const convenio = await resolverConvenio(convenioParam);
     const tarifaConvenioMap = await obtenerMapaTarifas(pool, convenio?.id ?? null);
 
     const rolesRes = await pool.query(`
       SELECT
-        id,
-        cargo AS nombre,
-        sueldo_base,
-        porcentaje_provisiones AS prov_pct,
-        horas_mes,
-        tipo_vinculacion
-      FROM personal_cargos;
+        p.id,
+        p.cargo AS nombre,
+        p.sueldo_base,
+        p.porcentaje_provisiones AS prov_pct,
+        p.horas_mes,
+        p.categoria_id,
+        c.nombre AS categoria_nombre,
+        c.metodo_costo,
+        p.sede_id
+      FROM personal_cargos p
+      JOIN categorias_personal c ON c.id = p.categoria_id;
     `);
 
     const rolesMap = {};
     const rolesInfo = {};
     rolesRes.rows.forEach((rol) => {
       const claveRol = String(rol.id || rol.nombre || '').toLowerCase();
-      rolesMap[claveRol] = calcularCostoMinuto(
-        Number(rol.sueldo_base) || 0,
-        Number(rol.prov_pct) || 0,
-        Number(rol.horas_mes) || 0,
-        formulas
-      );
+      rolesMap[claveRol] = rol.metodo_costo === 'minutos'
+        ? calcularCostoMinuto(
+            Number(rol.sueldo_base) || 0,
+            Number(rol.prov_pct) || 0,
+            horasDirectos,
+            formulas
+          )
+        : 0;
       rolesInfo[claveRol] = {
         cargo: rol.cargo || rol.nombre || rol.id,
-        tipo_vinculacion: rol.tipo_vinculacion,
+        categoria_id: rol.categoria_id,
+        categoria_nombre: rol.categoria_nombre,
+        metodo_costo: rol.metodo_costo,
+        sede_id: rol.sede_id,
       };
     });
 
     const minutosRolesMap = await obtenerMapaMinutosRoles(pool);
     const honorariosMap = await obtenerMapaHonorarios(pool);
+    const adicionalesRes = await pool.query(
+      `SELECT rubro_id, valor_mensual
+       FROM sedes_costos_adicionales
+       WHERE sede_id = $1;`,
+      [sede.id]
+    );
+    const rubros = await obtenerRubrosCostos();
+    const costosFijosPorRubro = construirCostosFijosPorRubro({
+      sede,
+      adicionales: adicionalesRes.rows,
+      rubros,
+    });
 
     const examenesRes = await pool.query(`
       SELECT
@@ -155,6 +186,8 @@ const evaluarSede = async (req, res) => {
       convenioId: convenio?.id ?? null,
       convenioNombre: convenio?.nombre_eps ?? null,
       volumenTotal: volumenEfectivo,
+      nominaAdminPersonal: Number(sede.nomina_admin_personal) || 0,
+      costosFijosPorRubro,
       costosMinuto: {
         medico: rolesMap.medico ?? 0,
         asistencial: rolesMap.asistencial ?? 0,

@@ -33,7 +33,7 @@ cd backend
 npm run migrate
 ```
 
-Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen, `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede, `005_configuracion.sql` crea las tablas de permisos, permisos por rol y fórmulas de costos, `006_personal_honorarios.sql` agrega el tipo de vinculación directo/honorarios y `007_honorarios_costo_fijo.sql` crea la tabla de honorarios fijos por examen y actualiza la fórmula de costo de personal.
+Los archivos están en `database/migrations/` y se aplican en orden; los ya ejecutados se registran en la tabla `migraciones`. La migración `001_volumenes_sede_examen.sql` crea la tabla de volúmenes explícitos por sede y examen, `002_auditoria.sql` crea la tabla de auditoría, `003_examen_roles_minutos.sql` crea la tabla de minutos de roles adicionales por examen, `004_sedes_costos_adicionales.sql` crea la tabla de costos fijos adicionales por sede, `005_configuracion.sql` crea las tablas de permisos, permisos por rol y fórmulas de costos, `006_personal_honorarios.sql` agrega el tipo de vinculación directo/honorarios, `007_honorarios_costo_fijo.sql` crea la tabla de honorarios fijos por examen y actualiza la fórmula de costo de personal, y `008_categorias_rubros_parametros.sql` agrega categorías de personal configurables, el parámetro de horas mensuales de directos, el catálogo configurable de rubros y la clasificación por rubro de los costos adicionales.
 
 El backend también aplica automáticamente las migraciones pendientes al iniciar, tanto en local como en Render o Fly.io. Si una migración falla, el arranque se detiene para no servir una versión inconsistente.
 
@@ -162,15 +162,24 @@ El backend valida los permisos en cada ruta y consulta el estado `activo` y los 
 
 ## Configuración
 
-El módulo **Configuración** (menú Administración) tiene tres pestañas:
+El módulo **Configuración** (menú Administración) tiene seis pestañas:
 
+- **Parámetros de costos:** horas mensuales globales para el personal directo (inicialmente 182; 42 horas semanales de la Ley 2101 de 2021).
+- **Categorías de personal:** creación y edición de categorías (Directos, Honorarios, Administrativos y las adicionales que se necesiten), cada una con su método de costo: por minutos, fijo por examen o nómina de sede.
+- **Rubros de costos:** creación y edición del catálogo que clasifica los costos adicionales; los rubros del sistema no se pueden eliminar.
 - **Fórmulas de costos:** edición de expresiones matemáticas seguras para costo por minuto, costo de personal, costo de insumos, costo fijo unitario, costo total, utilidad y margen porcentual. Cada fórmula muestra sus variables permitidas. Se aceptan operadores `+ - * / ^ %`, paréntesis y funciones `min`, `max`, `abs`, `floor`, `ceil` y `round`. Las fórmulas se validan antes de guardarse; si una fórmula falla en tiempo de ejecución, el sistema usa la fórmula por defecto.
 - **Usuarios:** creación, edición, restablecimiento de contraseña, activación y desactivación. No se permite autodesactivarse ni dejar el sistema sin un administrador activo. Las cuentas se desactivan en lugar de borrarse para conservar historial y auditoría.
 - **Roles y permisos:** creación, edición y eliminación de roles; asignación de permisos de ver/editar por módulo.
 
-En **Personal**, cada rol se clasifica como `directo` (nómina) u `honorarios`. El personal directo se costea por minuto con su sueldo, provisiones y horas; los honorarios tienen un costo fijo por examen que se configura en **Exámenes → Honorarios fijos**. La pantalla de Personal muestra el costo por hora y por minuto solo para los roles directos.
+En **Personal**, cada rol se clasifica con una categoría configurable:
+
+- **Directos (método por minutos):** se costean con sueldo, provisiones y las horas mensuales globales (182 por defecto); se asignan a exámenes por minutos.
+- **Honorarios (método fijo por examen):** tienen un costo fijo por examen que se configura en **Exámenes → Honorarios fijos**.
+- **Administrativos (método nómina de sede):** su sueldo con provisiones se suma a la nómina administrativa de la sede seleccionada y se prorratea en el costo fijo; no se asignan por minutos a exámenes.
 
 En **Exámenes**, los roles se asocian con los selectores **Agregar rol directo** (luego se escriben los minutos) y **Agregar honorario** (luego se escribe el costo fijo en COP). Los roles base `medico` y `asistencial` se configuran en sus campos de minutos.
+
+Los valores monetarios y las existencias se muestran con formato colombiano: punto para miles y coma para decimales. En los campos de dinero se puede escribir el número sin formato y al salir del campo se presenta con separadores.
 
 El rol `ADMINISTRADOR` es superusuario y está protegido. Los cambios de configuración se registran en Auditoría.
 
@@ -181,11 +190,13 @@ El menú ordena la preparación de datos antes de simular: **1 Sedes, 2 Personal
 ## Reglas de cálculo
 
 - **Fórmulas configurables:** las fórmulas por defecto están en `config_formulas` y se editan en Configuración. Las fórmulas descritas abajo corresponden a los valores por defecto.
-- **Personal directo:** se costea por minuto con `sueldo_base × (1 + provisiones/100) / horas_mes / 60`. Los roles `medico` y `asistencial` usan los minutos base de cada examen; los roles directos adicionales usan los minutos configurados en `examen_roles_minutos`.
+- **Personal directo:** se costea por minuto con `sueldo_base × (1 + provisiones/100) / horas_mes / 60`, usando las horas mensuales globales de Configuración (182 por defecto). Los roles `medico` y `asistencial` usan los minutos base de cada examen; los roles directos adicionales usan los minutos configurados en `examen_roles_minutos`.
 - **Personal por honorarios:** tiene un costo fijo por examen configurado en `examen_honorarios` (por rol y examen). No se calcula por minutos.
+- **Personal administrativo:** su sueldo con provisiones se suma a la nómina administrativa de la sede seleccionada y se prorratea en el costo fijo; no se asignan minutos por examen.
 - **Costo del examen:** suma el costo de personal directo y los honorarios fijos, más insumos, depreciación de equipos y la parte prorrateada de los gastos fijos de la sede. El desglose por examen muestra cada componente y el detalle de los roles.
 - **Fórmula de costo de personal:** por defecto `costo_minutos_directos + costo_honorarios_fijos`; las variables permiten ajustar cómo se combinan. Ambos tipos se incluyen en el costo por examen.
-- **Costos fijos:** se suman los cuatro costos base de la sede (arriendo, servicios, nómina administrativa y mantenimiento) más los conceptos adicionales de `sedes_costos_adicionales`. El total se divide entre el volumen mensual de la sede.
+- **Costos fijos:** se suman los cuatro costos base de la sede (arriendo, servicios, nómina administrativa y mantenimiento), la nómina administrativa del personal de la sede y los conceptos adicionales de `sedes_costos_adicionales`. Cada costo adicional tiene un rubro obligatorio. El total se divide entre el volumen mensual de la sede.
+- **Detalle por rubro:** el Evaluador muestra los costos fijos mensuales agrupados por rubro (arrendamiento, servicios públicos, nómina administrativa, mantenimiento, comunicaciones, seguridad, aseo, etc.).
 - **Volumen por sede y examen:** si la sede tiene filas en `volumenes_sede_examen`, se usan esos valores; si no tiene ninguna, su volumen se reparte entre los exámenes según el mix global (`examenes.volumen_mes_proyectado`). Al guardar volúmenes explícitos, se recalcula el total de la sede.
 - **Insumos detallados:** por defecto, si un examen tiene filas en `insumos_detalle`, su costo de insumos es la suma de esas filas; en caso contrario se usa `examenes.costo_insumos_directos`. La fórmula de insumos es configurable.
 - **Convenio General:** al iniciar, el backend lo crea si no existe y completa sus tarifas faltantes con la tarifa SOAT de referencia de cada examen. No genera tarifas en 0. Un 0 solo aparece si se configuró explícitamente.
@@ -235,6 +246,9 @@ Todos bajo `/api/v1`. Salvo `POST /auth/login`, requieren `Authorization: Bearer
 - `GET /roles`, `POST /roles`, `PUT /roles/:id`, `DELETE /roles/:id`
 - `GET /permisos`
 - `GET /formulas`, `PUT /formulas/:clave`
+- `GET /parametros`, `PUT /parametros/:clave`
+- `GET /categorias-personal`, `POST /categorias-personal`, `PUT /categorias-personal/:id`, `DELETE /categorias-personal/:id`
+- `GET /rubros-costos`, `POST /rubros-costos`, `PUT /rubros-costos/:id`, `DELETE /rubros-costos/:id`
 
 Se eliminaron las rutas legacy `/api/...` y `/costos`; el frontend usa `/api/v1`.
 
@@ -245,7 +259,9 @@ cd backend
 npm test
 ```
 
-Las pruebas unitarias cubren el motor de costos (incluidos los roles adicionales y los costos fijos adicionales), el motor de fórmulas configurables y el reparto entero de volúmenes por sede.
+Las pruebas unitarias cubren el motor de costos (incluidos los roles adicionales y los costos fijos adicionales), el motor de fórmulas configurables, la clasificación de costos fijos por rubro, el método de costo del personal y el reparto entero de volúmenes por sede.
+
+La revisión de la política TDABC/Step-Down está en [docs/revision-politica-costos-v3.md](docs/revision-politica-costos-v3.md). Se concluyó que la metodología es coherente, pero no debe reemplazar aún el modelo de costos con los datos actuales; las 182 horas, las categorías y los rubros son la base implementada.
 
 ## Estructura
 

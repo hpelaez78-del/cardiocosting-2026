@@ -3,13 +3,8 @@ import { Boxes, Package2, Pencil, Plus, Trash2, TrendingUp } from 'lucide-react'
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
 import { useAuth } from '../context/AuthContext';
-
-const formatCOP = (value) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(Number(value) || 0);
+import MonedaInput from '../components/MonedaInput';
+import { formatearMoneda } from '../utils/formato';
 
 const emptyForm = {
   examen_id: '',
@@ -193,7 +188,7 @@ export default function Insumos() {
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Valor total</span>
             <TrendingUp className="h-4 w-4 text-violet-600" />
           </div>
-          <p className="mt-4 text-2xl font-bold text-slate-900">{formatCOP(resumen.total)}</p>
+          <p className="mt-4 text-2xl font-bold text-slate-900">{formatearMoneda(resumen.total)}</p>
         </div>
       </div>
 
@@ -259,13 +254,10 @@ export default function Insumos() {
               required
             />
 
-            <input
-              type="number"
-              min="0"
-              step="0.01"
+            <MonedaInput
               value={form.valor_unitario}
-              onChange={(event) => handleChange('valor_unitario', event.target.value)}
-              placeholder="Valor unitario"
+              onChange={(valor) => handleChange('valor_unitario', valor)}
+              placeholder="0,00"
               aria-label="Valor unitario"
               title="Costo de una unidad del insumo."
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-100"
@@ -328,8 +320,8 @@ export default function Insumos() {
                     <td className="px-4 py-3 font-medium text-slate-900">{item.examen_id}</td>
                     <td className="px-4 py-3">{item.nombre_insumo}</td>
                     <td className="px-4 py-3 text-right">{Number(item.cantidad || 0)}</td>
-                    <td className="px-4 py-3 text-right">{formatCOP(item.valor_unitario || 0)}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-900">{formatCOP(Number(item.cantidad || 0) * Number(item.valor_unitario || 0))}</td>
+                    <td className="px-4 py-3 text-right">{formatearMoneda(item.valor_unitario || 0)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-slate-900">{formatearMoneda(Number(item.cantidad || 0) * Number(item.valor_unitario || 0))}</td>
                     {esAdministrador && (
                       <td className="px-4 py-3">
                         <div className="flex justify-center gap-2">

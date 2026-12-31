@@ -85,8 +85,8 @@ const validarTipoVinculacion = (valor, { campo = 'El tipo de vinculación' } = {
 
   const tipo = valor.trim().toLowerCase();
 
-  if (!['directo', 'honorarios'].includes(tipo)) {
-    throw errorValidacion(`${campo} debe ser "directo" u "honorarios".`);
+  if (!['directo', 'honorarios', 'administrativo'].includes(tipo)) {
+    throw errorValidacion(`${campo} debe ser "directo", "honorarios" o "administrativo".`);
   }
 
   return tipo;

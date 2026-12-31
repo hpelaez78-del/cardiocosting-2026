@@ -7,8 +7,9 @@ const obtenerMapaMinutosRoles = async (client) => {
     SELECT erm.examen_id, erm.rol_id, erm.minutos
     FROM examen_roles_minutos erm
     JOIN personal_cargos pc ON pc.id = erm.rol_id
+    JOIN categorias_personal cp ON cp.id = pc.categoria_id
     WHERE LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
-      AND LOWER(pc.tipo_vinculacion) <> 'honorarios';
+      AND cp.metodo_costo = 'minutos';
   `);
 
   return result.rows.reduce((mapa, fila) => {
@@ -28,8 +29,11 @@ const obtenerMapaMinutosRoles = async (client) => {
 
 const obtenerMapaHonorarios = async (client) => {
   const result = await client.query(`
-    SELECT examen_id, rol_id, costo_fijo
-    FROM examen_honorarios;
+    SELECT eh.examen_id, eh.rol_id, eh.costo_fijo
+    FROM examen_honorarios eh
+    JOIN personal_cargos pc ON pc.id = eh.rol_id
+    JOIN categorias_personal cp ON cp.id = pc.categoria_id
+    WHERE cp.metodo_costo = 'fijo_examen';
   `);
 
   return result.rows.reduce((mapa, fila) => {
@@ -60,6 +64,23 @@ const calcularCostoPersonalExtra = (minutosRoles, rolesMap) => {
 
 const normalizarTipoVinculacion = (tipo) =>
   String(tipo || '').trim().toLowerCase() === 'honorarios' ? 'honorarios' : 'directo';
+
+const normalizarMetodoCosto = (info = {}) => {
+  const metodo = String(info.metodo_costo || '').trim().toLowerCase();
+  if (['minutos', 'fijo_examen', 'nomina_sede'].includes(metodo)) {
+    return metodo;
+  }
+
+  return normalizarTipoVinculacion(info.tipo_vinculacion) === 'honorarios'
+    ? 'fijo_examen'
+    : 'minutos';
+};
+
+const tipoDesdeMetodo = (metodo) => {
+  if (metodo === 'fijo_examen') return 'honorarios';
+  if (metodo === 'nomina_sede') return 'administrativo';
+  return 'directo';
+};
 
 /**
  * Construye el desglose de mano de obra de un examen:
@@ -102,11 +123,13 @@ const construirDetallePersonal = ({
     }
 
     const info = rolesInfo[base.id] || {};
-    const tipoVinculacion = normalizarTipoVinculacion(info.tipo_vinculacion);
+    const metodoCosto = normalizarMetodoCosto(info);
+    const tipoVinculacion = tipoDesdeMetodo(metodoCosto);
 
     // Si el rol base es de honorarios, no se costea por minutos:
-    // su valor fijo se toma de examen_honorarios.
-    if (tipoVinculacion !== 'directo' || base.minutos <= 0) {
+    // su valor fijo se toma de examen_honorarios. Si es administrativo,
+    // su nómina se suma al costo fijo de la sede.
+    if (metodoCosto !== 'minutos' || base.minutos <= 0) {
       continue;
     }
 
@@ -115,7 +138,9 @@ const construirDetallePersonal = ({
     items.push({
       rolId: base.id,
       cargo: info.cargo || base.id,
+      categoria: info.categoria_nombre || null,
       tipoVinculacion,
+      metodoCosto,
       minutos: base.minutos,
       costoMinuto,
       costoFijo: 0,
@@ -134,9 +159,10 @@ const construirDetallePersonal = ({
     }
 
     const info = rolesInfo[rolId] || {};
-    const tipoVinculacion = normalizarTipoVinculacion(info.tipo_vinculacion);
+    const metodoCosto = normalizarMetodoCosto(info);
+    const tipoVinculacion = tipoDesdeMetodo(metodoCosto);
 
-    if (tipoVinculacion !== 'directo') {
+    if (metodoCosto !== 'minutos') {
       continue;
     }
 
@@ -147,7 +173,9 @@ const construirDetallePersonal = ({
     items.push({
       rolId,
       cargo: info.cargo || rolId,
+      categoria: info.categoria_nombre || null,
       tipoVinculacion,
+      metodoCosto,
       minutos,
       costoMinuto,
       costoFijo: 0,
@@ -166,9 +194,10 @@ const construirDetallePersonal = ({
     }
 
     const info = rolesInfo[rolId] || {};
-    const tipoVinculacion = normalizarTipoVinculacion(info.tipo_vinculacion);
+    const metodoCosto = normalizarMetodoCosto(info);
+    const tipoVinculacion = tipoDesdeMetodo(metodoCosto);
 
-    if (tipoVinculacion !== 'honorarios') {
+    if (metodoCosto !== 'fijo_examen') {
       continue;
     }
 
@@ -177,7 +206,9 @@ const construirDetallePersonal = ({
     items.push({
       rolId,
       cargo: info.cargo || rolId,
+      categoria: info.categoria_nombre || null,
       tipoVinculacion,
+      metodoCosto,
       minutos: 0,
       costoMinuto: 0,
       costoFijo,
@@ -203,4 +234,5 @@ module.exports = {
   calcularCostoPersonalExtra,
   construirDetallePersonal,
   normalizarTipoVinculacion,
+  normalizarMetodoCosto,
 };

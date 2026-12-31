@@ -1,33 +1,69 @@
 const pool = require('../config/db');
 const { responderError } = require('../utils/httpErrors');
-const { validarTexto, validarNumero, validarTipoVinculacion } = require('../utils/validators');
+const { validarTexto, validarNumero, errorValidacion } = require('../utils/validators');
 const { obtenerFormulas } = require('../services/formulaService');
 const { calcularCostoMinuto } = require('../services/costEngine');
+const {
+  obtenerHorasMesDirectos,
+  obtenerCategoriaPersonal,
+} = require('../services/catalogosService');
 
 const SELECT_ROL = `
-  id,
-  cargo AS nombre,
-  cargo,
-  sueldo_base,
-  porcentaje_provisiones AS prov_pct,
-  horas_mes,
-  tipo_vinculacion
+  p.id,
+  p.cargo AS nombre,
+  p.cargo,
+  p.sueldo_base,
+  p.porcentaje_provisiones AS prov_pct,
+  p.horas_mes,
+  p.categoria_id,
+  c.nombre AS categoria_nombre,
+  c.metodo_costo,
+  p.sede_id,
+  s.nombre AS sede_nombre,
+  p.tipo_vinculacion
 `;
 
-const agregarCostos = (roles, formulas) =>
+const FROM_ROL = `
+  personal_cargos p
+  JOIN categorias_personal c ON c.id = p.categoria_id
+  LEFT JOIN sedes s ON s.id = p.sede_id
+`;
+
+const TIPO_VINCULACION_POR_METODO = {
+  minutos: 'directo',
+  fijo_examen: 'honorarios',
+  nomina_sede: 'administrativo',
+};
+
+const agregarCostos = (roles, formulas, horasDirectos) =>
   roles.map((rol) => {
-    if (String(rol.tipo_vinculacion || '').toLowerCase() === 'honorarios') {
+    const metodo = String(rol.metodo_costo || '').toLowerCase();
+    const sueldo = Number(rol.sueldo_base) || 0;
+    const prov = Number(rol.prov_pct) || 0;
+    const costoMensual = sueldo * (1 + prov / 100);
+
+    if (metodo === 'fijo_examen') {
       return {
         ...rol,
         costo_minuto: null,
         costo_hora: null,
+        costo_mensual: null,
+      };
+    }
+
+    if (metodo === 'nomina_sede') {
+      return {
+        ...rol,
+        costo_minuto: null,
+        costo_hora: null,
+        costo_mensual: costoMensual,
       };
     }
 
     const costoMinuto = calcularCostoMinuto(
-      Number(rol.sueldo_base) || 0,
-      Number(rol.prov_pct) || 0,
-      Number(rol.horas_mes) || 0,
+      sueldo,
+      prov,
+      horasDirectos,
       formulas
     );
 
@@ -35,8 +71,40 @@ const agregarCostos = (roles, formulas) =>
       ...rol,
       costo_minuto: costoMinuto,
       costo_hora: costoMinuto * 60,
+      costo_mensual: costoMensual,
     };
   });
+
+const leerCategoria = async (categoriaId, { permitirInactiva = false } = {}) => {
+  const id = validarTexto(categoriaId, {
+    campo: 'La categoría de personal',
+    max: 50,
+  });
+  const categoria = await obtenerCategoriaPersonal(id);
+
+  if (!categoria) {
+    throw errorValidacion('La categoría de personal indicada no existe.');
+  }
+  if (!permitirInactiva && !categoria.activo) {
+    throw errorValidacion('La categoría de personal indicada está inactiva.');
+  }
+
+  return categoria;
+};
+
+const validarSede = async (sedeId) => {
+  const id = validarTexto(sedeId, {
+    campo: 'La sede del personal administrativo',
+    max: 20,
+  });
+  const result = await pool.query('SELECT id FROM sedes WHERE id = $1;', [id]);
+
+  if (result.rows.length === 0) {
+    throw errorValidacion('La sede indicada no existe.');
+  }
+
+  return id;
+};
 
 const createPersonal = async (req, res) => {
   const body = req.body || {};
@@ -44,40 +112,55 @@ const createPersonal = async (req, res) => {
   try {
     const id = validarTexto(body.id, { campo: 'El ID del rol', max: 50 });
     const cargo = validarTexto(body.cargo, { campo: 'El nombre del cargo', max: 100 });
-    const tipoVinculacion = validarTipoVinculacion(body.tipo_vinculacion ?? 'directo', {
-      campo: 'El tipo de vinculación',
-    });
-    const sueldoBase = validarNumero(body.sueldo_base, {
-      campo: 'El sueldo base',
-      opcional: true,
-      defecto: 0,
-    });
-    const provPct = validarNumero(body.prov_pct, {
-      campo: 'El porcentaje de provisiones',
-      opcional: true,
-      defecto: tipoVinculacion === 'honorarios' ? 0 : 52,
-      max: 100,
-    });
-    const horasMes = validarNumero(body.horas_mes, {
-      campo: 'Las horas mensuales',
-      opcional: true,
-      defecto: 160,
-      min: 1,
-      max: 744,
-      entero: true,
-    });
+    const categoria = await leerCategoria(body.categoria_id);
+    const metodo = categoria.metodo_costo;
+    const esFijo = metodo === 'fijo_examen';
+    const esAdmin = metodo === 'nomina_sede';
+
+    const sueldoBase = esFijo
+      ? 0
+      : validarNumero(body.sueldo_base, {
+          campo: 'El sueldo base',
+          opcional: true,
+          defecto: 0,
+        });
+    const provPct = esFijo
+      ? 0
+      : validarNumero(body.prov_pct, {
+          campo: 'El porcentaje de provisiones',
+          opcional: true,
+          defecto: 52,
+          max: 100,
+        });
+    const sedeId = esAdmin ? await validarSede(body.sede_id) : null;
+    const horasDirectos = await obtenerHorasMesDirectos();
+    const horasMes = metodo === 'minutos' ? horasDirectos : 0;
 
     const result = await pool.query(
       `INSERT INTO personal_cargos (
-         id, cargo, sueldo_base, porcentaje_provisiones, horas_mes, tipo_vinculacion
+         id, cargo, categoria_id, sede_id, sueldo_base,
+         porcentaje_provisiones, horas_mes, tipo_vinculacion
        )
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING ${SELECT_ROL};`,
-      [id, cargo, sueldoBase, provPct, horasMes, tipoVinculacion]
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id;`,
+      [
+        id,
+        cargo,
+        categoria.id,
+        sedeId,
+        sueldoBase,
+        provPct,
+        horasMes,
+        TIPO_VINCULACION_POR_METODO[metodo],
+      ]
     );
 
     const formulas = await obtenerFormulas();
-    const rol = agregarCostos(result.rows, formulas)[0];
+    const rolRes = await pool.query(
+      `SELECT ${SELECT_ROL} FROM ${FROM_ROL} WHERE p.id = $1;`,
+      [result.rows[0].id]
+    );
+    const rol = agregarCostos(rolRes.rows, formulas, horasDirectos)[0];
 
     return res.status(201).json({
       message: 'Rol creado correctamente',
@@ -92,12 +175,13 @@ const getPersonal = async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT ${SELECT_ROL}
-       FROM personal_cargos
-       ORDER BY id ASC;`
+       FROM ${FROM_ROL}
+       ORDER BY p.id ASC;`
     );
     const formulas = await obtenerFormulas();
+    const horasDirectos = await obtenerHorasMesDirectos();
 
-    return res.json(agregarCostos(result.rows, formulas));
+    return res.json(agregarCostos(result.rows, formulas, horasDirectos));
   } catch (error) {
     return responderError(res, error, 'getPersonal');
   }
@@ -108,40 +192,90 @@ const updatePersonal = async (req, res) => {
   const body = req.body || {};
 
   try {
-    const sueldoBase = validarNumero(body.sueldo_base, { campo: 'El sueldo base' });
-    const provPct = validarNumero(body.prov_pct, {
-      campo: 'El porcentaje de provisiones',
-      max: 100,
-    });
-    const horasMes = validarNumero(body.horas_mes, {
-      campo: 'Las horas mensuales',
-      min: 1,
-      max: 744,
-      entero: true,
-    });
-    const tipoVinculacion = body.tipo_vinculacion === undefined
-      ? null
-      : validarTipoVinculacion(body.tipo_vinculacion, {
-          campo: 'El tipo de vinculación',
-        });
-
-    const result = await pool.query(
-      `UPDATE personal_cargos
-       SET sueldo_base = $1,
-           porcentaje_provisiones = $2,
-           horas_mes = $3,
-           tipo_vinculacion = COALESCE($4, tipo_vinculacion)
-       WHERE id = $5
-       RETURNING ${SELECT_ROL};`,
-      [sueldoBase, provPct, horasMes, tipoVinculacion, id]
+    const actualRes = await pool.query(
+      `SELECT p.id, p.categoria_id, c.metodo_costo
+       FROM personal_cargos p
+       JOIN categorias_personal c ON c.id = p.categoria_id
+       WHERE p.id = $1;`,
+      [id]
     );
 
-    if (result.rowCount === 0) {
+    if (actualRes.rows.length === 0) {
       return res.status(404).json({ error: 'Rol no encontrado' });
     }
 
+    const actual = actualRes.rows[0];
+    const nuevaCategoriaId = body.categoria_id ?? actual.categoria_id;
+    const mismaCategoria = String(nuevaCategoriaId) === String(actual.categoria_id);
+    const categoria = await leerCategoria(nuevaCategoriaId, {
+      permitirInactiva: mismaCategoria,
+    });
+    const metodo = categoria.metodo_costo;
+    const esFijo = metodo === 'fijo_examen';
+    const esAdmin = metodo === 'nomina_sede';
+
+    const sueldoBase = esFijo
+      ? 0
+      : validarNumero(body.sueldo_base, { campo: 'El sueldo base' });
+    const provPct = esFijo
+      ? 0
+      : validarNumero(body.prov_pct, {
+          campo: 'El porcentaje de provisiones',
+          max: 100,
+        });
+    const sedeId = esAdmin ? await validarSede(body.sede_id) : null;
+    const horasDirectos = await obtenerHorasMesDirectos();
+    const horasMes = metodo === 'minutos' ? horasDirectos : 0;
+
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      await client.query(
+        `UPDATE personal_cargos
+         SET categoria_id = $1,
+             sede_id = $2,
+             sueldo_base = $3,
+             porcentaje_provisiones = $4,
+             horas_mes = $5,
+             tipo_vinculacion = $6
+         WHERE id = $7;`,
+        [
+          categoria.id,
+          sedeId,
+          sueldoBase,
+          provPct,
+          horasMes,
+          TIPO_VINCULACION_POR_METODO[metodo],
+          id,
+        ]
+      );
+
+      // Si el rol deja de costearse por minutos, sus tiempos ya no aplican.
+      if (metodo !== 'minutos') {
+        await client.query('DELETE FROM examen_roles_minutos WHERE rol_id = $1;', [id]);
+      }
+
+      // Si el rol deja de ser honorario, su costo fijo por examen ya no aplica.
+      if (metodo !== 'fijo_examen') {
+        await client.query('DELETE FROM examen_honorarios WHERE rol_id = $1;', [id]);
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
     const formulas = await obtenerFormulas();
-    const rol = agregarCostos(result.rows, formulas)[0];
+    const rolRes = await pool.query(
+      `SELECT ${SELECT_ROL} FROM ${FROM_ROL} WHERE p.id = $1;`,
+      [id]
+    );
+    const rol = agregarCostos(rolRes.rows, formulas, horasDirectos)[0];
 
     return res.json({
       message: 'Rol actualizado exitosamente',

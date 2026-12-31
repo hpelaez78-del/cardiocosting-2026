@@ -40,7 +40,11 @@ INSERT INTO permisos (clave, grupo, nombre, descripcion) VALUES
 ('roles.ver', 'Configuración', 'Ver roles', 'Consultar roles y sus permisos.'),
 ('roles.editar', 'Configuración', 'Editar roles', 'Crear, editar y eliminar roles y sus permisos.'),
 ('formulas.ver', 'Configuración', 'Ver fórmulas', 'Consultar las fórmulas de costos.'),
-('formulas.editar', 'Configuración', 'Editar fórmulas', 'Modificar las fórmulas de costos.')
+('formulas.editar', 'Configuración', 'Editar fórmulas', 'Modificar las fórmulas de costos.'),
+('catalogos.ver', 'Configuración', 'Ver catálogos', 'Consultar categorías de personal y rubros de costos.'),
+('catalogos.editar', 'Configuración', 'Editar catálogos', 'Crear, editar y desactivar categorías de personal y rubros de costos.'),
+('parametros.ver', 'Configuración', 'Ver parámetros', 'Consultar los parámetros de costos.'),
+('parametros.editar', 'Configuración', 'Editar parámetros', 'Modificar los parámetros de costos.')
 ON CONFLICT (clave) DO NOTHING;
 
 -- Fórmulas de costos por defecto.
@@ -53,6 +57,44 @@ INSERT INTO config_formulas (clave, expresion) VALUES
 ('utilidad', 'tarifa - costo_total'),
 ('margen_pct', 'utilidad / tarifa * 100')
 ON CONFLICT (clave) DO NOTHING;
+
+-- Parámetros de costos.
+INSERT INTO config_parametros (clave, valor, descripcion) VALUES
+(
+  'horas_mes_directos',
+  '182',
+  'Horas mensuales usadas para calcular el costo por minuto del personal directo. Valor inicial 182 (42 horas semanales, Ley 2101 de 2021).'
+)
+ON CONFLICT (clave) DO NOTHING;
+
+-- Categorías de personal.
+INSERT INTO categorias_personal (id, nombre, metodo_costo, activo, es_sistema, orden) VALUES
+('directos', 'Directos', 'minutos', TRUE, TRUE, 1),
+('honorarios', 'Honorarios', 'fijo_examen', TRUE, TRUE, 2),
+('administrativos', 'Administrativos', 'nomina_sede', TRUE, TRUE, 3)
+ON CONFLICT (id) DO NOTHING;
+
+-- Rubros de costos.
+INSERT INTO rubros_costos (id, nombre, grupo, activo, es_sistema, orden) VALUES
+('honorarios_medicos', 'Honorarios médicos', 'Personal', TRUE, TRUE, 1),
+('nomina_asistencial', 'Nómina asistencial', 'Personal', TRUE, TRUE, 2),
+('nomina_administrativa', 'Nómina administrativa', 'Personal', TRUE, TRUE, 3),
+('bienestar_sgsst', 'Bienestar y SG-SST', 'Personal', TRUE, FALSE, 4),
+('insumos', 'Insumos', 'Costos directos', TRUE, TRUE, 5),
+('depreciacion', 'Depreciación', 'Costos directos', TRUE, TRUE, 6),
+('arrendamiento', 'Arrendamiento', 'Infraestructura', TRUE, TRUE, 7),
+('servicios_publicos', 'Servicios públicos', 'Infraestructura', TRUE, TRUE, 8),
+('comunicaciones', 'Comunicaciones', 'Infraestructura', TRUE, FALSE, 9),
+('seguridad', 'Seguridad', 'Infraestructura', TRUE, FALSE, 10),
+('aseo_residuos', 'Aseo y residuos', 'Infraestructura', TRUE, FALSE, 11),
+('mantenimiento', 'Mantenimiento', 'Infraestructura', TRUE, TRUE, 12),
+('seguros', 'Seguros', 'Administrativo', TRUE, FALSE, 13),
+('licencias_tecnologia', 'Licencias y tecnología', 'Administrativo', TRUE, FALSE, 14),
+('legales', 'Legales', 'Administrativo', TRUE, FALSE, 15),
+('impuestos_contribuciones', 'Impuestos y contribuciones', 'Financiero', TRUE, FALSE, 16),
+('financieros', 'Financieros', 'Financiero', TRUE, FALSE, 17),
+('otros', 'Otros', 'Otros', TRUE, FALSE, 18)
+ON CONFLICT (id) DO NOTHING;
 
 -- Permisos por defecto de los roles del sistema.
 INSERT INTO rol_permisos (role_id, permiso_clave)
@@ -95,9 +137,9 @@ INSERT INTO sedes (id, nombre, arriendo_mensual, servicios_publicos, nomina_admi
 ON CONFLICT (id) DO NOTHING;
 
 -- Carga de Personal y Provisiones de Ley
-INSERT INTO personal_cargos (id, cargo, sueldo_base, porcentaje_provisiones, horas_mes) VALUES
-('medico', 'Médico Cardiólogo', 8500000, 52.00, 160),
-('asistencial', 'Enfermera / Asistencial', 1300000, 52.00, 192)
+INSERT INTO personal_cargos (id, cargo, categoria_id, sueldo_base, porcentaje_provisiones, horas_mes) VALUES
+('medico', 'Médico Cardiólogo', 'directos', 8500000, 52.00, 182),
+('asistencial', 'Enfermera / Asistencial', 'directos', 1300000, 52.00, 182)
 ON CONFLICT (id) DO NOTHING;
 
 -- Carga del Catálogo de Exámenes

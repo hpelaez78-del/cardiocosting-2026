@@ -4,13 +4,7 @@ import AyudaPantalla from '../components/AyudaPantalla';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
-
-const formatCOP = (value) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(Number(value) || 0);
+import { formatearMoneda } from '../utils/formato';
 
 export default function Simulador() {
   const { sedes, selectedSede, setSelectedSede } = useSedeContext();
@@ -247,7 +241,7 @@ export default function Simulador() {
         </div>
         <div className={`rounded-xl border px-4 py-3 text-right shadow-sm ${totalBalance >= 0 ? 'border-lime-200 bg-lime-50 text-lime-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>
           <div className={`text-xs uppercase tracking-[0.2em] ${totalBalance >= 0 ? 'text-lime-700' : 'text-rose-700'}`}>Balance proyectado</div>
-          <div className="text-2xl font-bold">{formatCOP(totalBalance)}</div>
+          <div className="text-2xl font-bold">{formatearMoneda(totalBalance)}</div>
         </div>
       </div>
 
@@ -352,13 +346,13 @@ export default function Simulador() {
                         )}
                       </div>
                     </td>
-                    <td className="p-3 text-slate-500">{formatCOP(item.tarifaConvenio)}</td>
-                    <td className="p-3 text-sky-700">{formatCOP(item.tarifaSimulada)}</td>
-                    <td className="p-3 text-rose-600">{formatCOP(item.costoTotalSimulado)}</td>
+                    <td className="p-3 text-slate-500">{formatearMoneda(item.tarifaConvenio)}</td>
+                    <td className="p-3 text-sky-700">{formatearMoneda(item.tarifaSimulada)}</td>
+                    <td className="p-3 text-rose-600">{formatearMoneda(item.costoTotalSimulado)}</td>
                     <td className={`p-3 font-semibold ${Number(item.margen || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                      {formatCOP(item.margen)}
+                      {formatearMoneda(item.margen)}
                     </td>
-                    <td className="p-3 font-semibold text-slate-900">{formatCOP(item.balance)}</td>
+                    <td className="p-3 font-semibold text-slate-900">{formatearMoneda(item.balance)}</td>
                   </tr>
 
                   {detalleInsumos.length > 0 && expandedExamenes[item.examenId] && (
@@ -367,13 +361,13 @@ export default function Simulador() {
                         <div className="rounded-xl border border-slate-200 bg-white p-3">
                           <div className="mb-2 flex items-center justify-between">
                             <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500">Detalle de insumos</span>
-                            <span className="text-xs text-slate-600">Subtotal: {formatCOP(subtotalInsumos)}</span>
+                            <span className="text-xs text-slate-600">Subtotal: {formatearMoneda(subtotalInsumos)}</span>
                           </div>
                           <div className="space-y-1.5 text-xs text-slate-600">
                             {detalleInsumos.map((insumo) => (
                               <div key={insumo.id} className="flex items-center justify-between gap-3 rounded bg-slate-50 px-2 py-1">
                                 <span>{insumo.nombre_insumo}</span>
-                                <span className="text-slate-500">{Number(insumo.cantidad || 0)} × {formatCOP(insumo.valor_unitario)}</span>
+                                <span className="text-slate-500">{Number(insumo.cantidad || 0)} × {formatearMoneda(insumo.valor_unitario)}</span>
                               </div>
                             ))}
                           </div>
@@ -425,7 +419,7 @@ export default function Simulador() {
                     <td className="px-3 py-3 text-right">{Number(item.incremento_porcentaje || 0)}%</td>
                     <td className="px-3 py-3 text-right">{Number(item.parametros?.volumen ?? 0)}%</td>
                     <td className="px-3 py-3 text-slate-500">{item.convenio_nombre || '-'}</td>
-                    <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatCOP(item.total_balance)}</td>
+                    <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatearMoneda(item.total_balance)}</td>
                     <td className="px-3 py-3 text-center">
                       <button
                         type="button"

@@ -1,36 +1,38 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
+import MonedaInput from '../components/MonedaInput';
 import { useAuth } from '../context/AuthContext';
-
-const TIPOS_VINCULACION = [
-  { value: 'directo', label: 'Directo' },
-  { value: 'honorarios', label: 'Honorarios' },
-];
+import { formatearMoneda } from '../utils/formato';
 
 const nuevoRolVacio = () => ({
   id: '',
   cargo: '',
   sueldo_base: 0,
   prov_pct: 52,
-  horas_mes: 160,
-  tipo_vinculacion: 'directo',
+  categoria_id: '',
+  sede_id: '',
 });
 
-const formatCosto = (value) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
+const ETIQUETAS_METODO = {
+  minutos: 'Costo por minutos',
+  fijo_examen: 'Costo fijo por examen',
+  nomina_sede: 'Nómina de sede',
+};
 
-const etiquetaTipo = (tipo) =>
-  TIPOS_VINCULACION.find((item) => item.value === tipo)?.label || 'Directo (nómina)';
+const ETIQUETAS_METODO_CORTO = {
+  minutos: 'Minutos',
+  fijo_examen: 'Fijo',
+  nomina_sede: 'Nómina',
+};
 
-const provisionPorDefecto = (tipo) => (tipo === 'honorarios' ? 0 : 52);
+const provisionPorDefecto = (metodo) => (metodo === 'fijo_examen' ? 0 : 52);
 
 export default function Personal() {
   const [personal, setPersonal] = useState([]);
+  const [categorias, setCategorias] = useState([]);
+  const [sedes, setSedes] = useState([]);
+  const [horasDirectos, setHorasDirectos] = useState(182);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [savingId, setSavingId] = useState(null);
@@ -39,12 +41,30 @@ export default function Personal() {
   const { tienePermiso } = useAuth();
   const esAdministrador = tienePermiso('personal.editar');
 
-  const fetchPersonal = async () => {
+  const fetchDatos = async () => {
     setLoading(true);
 
     try {
-      const res = await api.get('/personal');
-      setPersonal(Array.isArray(res?.data) ? res.data : []);
+      const [personalRes, referenciasRes] = await Promise.all([
+        api.get('/personal'),
+        api.get('/referencias'),
+      ]);
+      const listaCategorias = Array.isArray(referenciasRes?.data?.categoriasPersonal)
+        ? referenciasRes.data.categoriasPersonal
+        : [];
+      const listaSedes = Array.isArray(referenciasRes?.data?.sedes)
+        ? referenciasRes.data.sedes
+        : [];
+      const horas = Number(referenciasRes?.data?.parametros?.horas_mes_directos);
+
+      setPersonal(Array.isArray(personalRes?.data) ? personalRes.data : []);
+      setCategorias(listaCategorias);
+      setSedes(listaSedes);
+      setHorasDirectos(Number.isFinite(horas) && horas > 0 ? horas : 182);
+      setNewRol((actual) => ({
+        ...actual,
+        categoria_id: actual.categoria_id || listaCategorias[0]?.id || '',
+      }));
       setError('');
     } catch (err) {
       setError(err?.response?.data?.error || 'No se pudo cargar el personal.');
@@ -54,8 +74,14 @@ export default function Personal() {
   };
 
   useEffect(() => {
-    fetchPersonal();
+    fetchDatos();
   }, []);
+
+  const categoriaDe = (categoriaId) =>
+    categorias.find((categoria) => categoria.id === categoriaId) || null;
+
+  const metodoDe = (rol) => categoriaDe(rol.categoria_id)?.metodo_costo || rol.metodo_costo;
+  const metodoNuevo = categoriaDe(newRol.categoria_id)?.metodo_costo || 'minutos';
 
   const handleCreate = async (event) => {
     event.preventDefault();
@@ -68,11 +94,11 @@ export default function Personal() {
         cargo: newRol.cargo,
         sueldo_base: Number(newRol.sueldo_base) || 0,
         prov_pct: Number(newRol.prov_pct) || 0,
-        horas_mes: Number(newRol.horas_mes) || 1,
-        tipo_vinculacion: newRol.tipo_vinculacion,
+        categoria_id: newRol.categoria_id,
+        sede_id: metodoNuevo === 'nomina_sede' ? newRol.sede_id : null,
       });
-      setNewRol(nuevoRolVacio());
-      await fetchPersonal();
+      setNewRol((actual) => ({ ...nuevoRolVacio(), categoria_id: actual.categoria_id }));
+      await fetchDatos();
     } catch (err) {
       setError(err?.response?.data?.error || 'No se pudo crear el rol.');
     } finally {
@@ -85,15 +111,20 @@ export default function Personal() {
     setError('');
 
     try {
+      const metodo = metodoDe(rol);
+      if (metodo === 'nomina_sede' && !rol.sede_id) {
+        throw new Error('Debes seleccionar la sede del personal administrativo.');
+      }
+
       await api.put(`/personal/${rol.id}`, {
         sueldo_base: Number(rol.sueldo_base) || 0,
         prov_pct: Number(rol.prov_pct) || 0,
-        horas_mes: Number(rol.horas_mes) || 1,
-        tipo_vinculacion: rol.tipo_vinculacion,
+        categoria_id: rol.categoria_id,
+        sede_id: metodo === 'nomina_sede' ? rol.sede_id : null,
       });
-      await fetchPersonal();
+      await fetchDatos();
     } catch (err) {
-      setError(err?.response?.data?.error || 'No se pudo actualizar el rol.');
+      setError(err?.response?.data?.error || err.message || 'No se pudo actualizar el rol.');
     } finally {
       setSavingId(null);
     }
@@ -105,30 +136,44 @@ export default function Personal() {
     );
   };
 
-  const cambiarTipoNuevo = (tipo) => {
+  const cambiarCategoriaNuevo = (categoriaId) => {
+    const nuevoMetodo = categoriaDe(categoriaId)?.metodo_costo || 'minutos';
     setNewRol((current) => {
+      const metodoAnterior = categoriaDe(current.categoria_id)?.metodo_costo || 'minutos';
       const provisiones =
-        current.prov_pct === provisionPorDefecto(current.tipo_vinculacion)
-          ? provisionPorDefecto(tipo)
+        Number(current.prov_pct) === provisionPorDefecto(metodoAnterior)
+          ? provisionPorDefecto(nuevoMetodo)
           : current.prov_pct;
 
-      return { ...current, tipo_vinculacion: tipo, prov_pct: provisiones };
+      return {
+        ...current,
+        categoria_id: categoriaId,
+        prov_pct: provisiones,
+        sede_id: nuevoMetodo === 'nomina_sede' ? current.sede_id : '',
+      };
     });
   };
 
-  const cambiarTipoRol = (id, tipo) => {
+  const cambiarCategoriaRol = (id, categoriaId) => {
+    const nuevoMetodo = categoriaDe(categoriaId)?.metodo_costo || 'minutos';
     setPersonal((current) =>
       current.map((item) => {
         if (item.id !== id) {
           return item;
         }
 
+        const metodoAnterior = metodoDe(item);
         const provisiones =
-          Number(item.prov_pct) === provisionPorDefecto(item.tipo_vinculacion)
-            ? provisionPorDefecto(tipo)
+          Number(item.prov_pct) === provisionPorDefecto(metodoAnterior)
+            ? provisionPorDefecto(nuevoMetodo)
             : item.prov_pct;
 
-        return { ...item, tipo_vinculacion: tipo, prov_pct: provisiones };
+        return {
+          ...item,
+          categoria_id: categoriaId,
+          prov_pct: provisiones,
+          sede_id: nuevoMetodo === 'nomina_sede' ? item.sede_id : '',
+        };
       })
     );
   };
@@ -141,28 +186,23 @@ export default function Personal() {
     <div className="max-w-7xl">
       <AyudaPantalla titulo="Ayuda · Paso 2: Personal">
         <p>
-          Define el costo mensual del personal directo y los roles de honorarios. El personal directo se costea por minuto a partir del sueldo, las provisiones y las horas; los honorarios tienen un costo fijo por examen.
+          Clasifica al personal por categoría y define su método de costo. La lista de categorías se administra en Configuración y puedes crear más cuando lo necesites.
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li><strong>Directo (nómina):</strong> personal vinculado laboralmente. Normalmente aplica provisiones (el valor inicial es 52%). Se costea por minutos en Exámenes.</li>
-          <li><strong>Honorarios:</strong> personal contratado por honorarios. Su costo es un valor fijo por examen, que se configura en Exámenes → Honorarios fijos. No se calcula por minutos.</li>
-          <li><strong>ID:</strong> identificador único del rol; no se modifica después de crearlo. Ejemplo: <code>medico_2</code>, <code>anestesiologo_1</code>.</li>
-          <li><strong>Cargo / rol:</strong> nombre visible del perfil o contratista.</li>
-          <li><strong>Sueldo base:</strong> valor mensual antes de provisiones, solo para personal directo.</li>
-          <li><strong>% provisiones:</strong> porcentaje adicional para prestaciones y seguridad social del personal directo.</li>
-          <li><strong>Horas/mes:</strong> horas laborales del personal directo; se usan para calcular su costo por minuto.</li>
+          <li><strong>Directos (método por minutos):</strong> sueldo base con provisiones. El costo por minuto usa las <strong>{horasDirectos} horas mensuales</strong> configuradas globalmente. Se les asignan minutos por examen.</li>
+          <li><strong>Honorarios (método fijo por examen):</strong> su costo es un valor fijo por examen, configurado en Exámenes → Honorarios fijos. No se calcula por minutos.</li>
+          <li><strong>Administrativos (método nómina de sede):</strong> su sueldo con provisiones se suma a la nómina administrativa de la sede seleccionada y se prorratea en el costo fijo. No se asignan por minutos a exámenes.</li>
+          <li><strong>Horas mensuales globales:</strong> se configuran en Configuración → Parámetros de costos. Inicialmente 182 horas, equivalentes a 42 horas semanales.</li>
+          <li><strong>Nómina administrativa:</strong> el valor base de la sede más la nómina de los administrativos asignados. Si la nómina base ya incluía a esas personas, ajústala para evitar duplicarla.</li>
         </ul>
         <p>
-          <strong>El costo de personal de cada examen suma al personal directo y a los honorarios.</strong> El costo directo por minuto se calcula con la fórmula <code>costo_minuto</code>; los honorarios fijos se configuran por examen en el paso <strong>Exámenes</strong>.
-        </p>
-        <p>
-          <strong>Para incluir más personal:</strong> crea el rol con el formulario superior y elige su tipo. Si es directo, completa sueldo, provisiones y horas y luego asígnale minutos en Exámenes. Si es de honorarios, después define su costo fijo por examen en Exámenes → Honorarios fijos.
+          <strong>Para incluir más personal:</strong> crea el rol con el formulario superior y elige la categoría. Si es directo, completa sueldo y provisiones y luego asígnale minutos en Exámenes. Si es de honorarios, define su costo fijo por examen. Si es administrativo, selecciona la sede a la que pertenece.
         </p>
       </AyudaPantalla>
 
       <div className="mb-6">
-        <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Nómina y honorarios</p>
-        <h1 className="text-3xl font-bold text-slate-900">Personal Directo y Honorarios</h1>
+        <p className="text-sm uppercase tracking-[0.2em] text-sky-700">Nómina y categorías</p>
+        <h1 className="text-3xl font-bold text-slate-900">Personal, categorías y honorarios</h1>
       </div>
 
       {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
@@ -174,28 +214,57 @@ export default function Personal() {
       )}
 
       <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-        El costo de personal de cada examen suma <strong>personal directo</strong> (por minutos) y <strong>personal por honorarios</strong> (costo fijo por examen). Los directos se asignan por minutos en <strong>Exámenes → Roles directos</strong>; los honorarios se configuran en <strong>Exámenes → Honorarios fijos</strong>.
+        El costo de personal de cada examen suma <strong>personal directo</strong> (por minutos) y <strong>honorarios fijos</strong> (por examen). Los administrativos no se asignan por minutos: su nómina se suma al costo fijo de la sede seleccionada. Las horas globales de directos son <strong>{horasDirectos} horas/mes</strong>.
       </div>
 
       {esAdministrador && (
         <form onSubmit={handleCreate} className="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-3 xl:grid-cols-7">
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-slate-500">ID</span>
-            <input value={newRol.id} onChange={(event) => setNewRol({ ...newRol, id: event.target.value })} placeholder="Ej. anestesiologo_1" aria-label="ID del rol" title="Identificador único del rol. Ejemplo: medico_2 o anestesiologo_1; no se cambia después de crearlo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
+            <input value={newRol.id} onChange={(event) => setNewRol({ ...newRol, id: event.target.value })} placeholder="Ej. anestesiologo_1" aria-label="ID del rol" title="Identificador único del rol; no se cambia después de crearlo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
           </label>
-          <label className="flex flex-col gap-1 md:col-span-2 xl:col-span-1">
+          <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-slate-500">Cargo / rol</span>
             <input value={newRol.cargo} onChange={(event) => setNewRol({ ...newRol, cargo: event.target.value })} placeholder="Nombre visible" aria-label="Nombre del cargo" title="Nombre visible del rol o cargo." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-slate-500">Tipo de vinculación</span>
-            <select value={newRol.tipo_vinculacion} onChange={(event) => cambiarTipoNuevo(event.target.value)} aria-label="Tipo de vinculación" title="Directo: nómina y costo por minutos. Honorarios: costo fijo por examen." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800">
-              {TIPOS_VINCULACION.map((tipo) => (
-                <option key={tipo.value} value={tipo.value}>{tipo.label}</option>
+            <span className="text-xs font-medium text-slate-500">Categoría</span>
+            <select
+              value={newRol.categoria_id}
+              onChange={(event) => cambiarCategoriaNuevo(event.target.value)}
+              aria-label="Categoría de personal"
+              title="Categoría y método de costo. Las categorías se administran en Configuración."
+              className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
+              required
+            >
+              {categorias.map((categoria) => (
+                <option key={categoria.id} value={categoria.id}>
+                  {categoria.nombre} · {ETIQUETAS_METODO_CORTO[categoria.metodo_costo] || categoria.metodo_costo}
+                </option>
               ))}
             </select>
           </label>
-          {newRol.tipo_vinculacion === 'honorarios' ? (
+
+          {metodoNuevo === 'nomina_sede' && (
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-slate-500">Sede</span>
+              <select
+                value={newRol.sede_id}
+                onChange={(event) => setNewRol({ ...newRol, sede_id: event.target.value })}
+                aria-label="Sede del personal administrativo"
+                title="Sede a la que se suma la nómina administrativa de este rol."
+                className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
+                required
+              >
+                <option value="">Selecciona una sede...</option>
+                {sedes.map((sede) => (
+                  <option key={sede.id} value={sede.id}>{sede.nombre}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {metodoNuevo === 'fijo_examen' ? (
             <div className="flex items-end rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-xs leading-5 text-cyan-800 md:col-span-3 xl:col-span-3">
               El costo de honorarios es fijo por examen. Se configura en Exámenes → Honorarios fijos; no se calcula por minutos.
             </div>
@@ -203,18 +272,22 @@ export default function Personal() {
             <>
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-slate-500">Sueldo base</span>
-                <input type="number" min="0" value={newRol.sueldo_base} onChange={(event) => setNewRol({ ...newRol, sueldo_base: event.target.value })} placeholder="Sueldo base" aria-label="Sueldo base" title="Valor mensual antes de provisiones." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+                <MonedaInput
+                  value={newRol.sueldo_base}
+                  onChange={(valor) => setNewRol({ ...newRol, sueldo_base: valor })}
+                  placeholder="0,00"
+                  aria-label="Sueldo base"
+                  title="Valor mensual antes de provisiones."
+                  className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
+                />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-slate-500">Provisiones (%)</span>
-                <input type="number" min="0" max="100" value={newRol.prov_pct} onChange={(event) => setNewRol({ ...newRol, prov_pct: event.target.value })} placeholder="% provisiones" aria-label="Porcentaje de provisiones" title="Porcentaje adicional para prestaciones y seguridad social." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-slate-500">Horas/mes</span>
-                <input type="number" min="1" max="744" step="1" value={newRol.horas_mes} onChange={(event) => setNewRol({ ...newRol, horas_mes: event.target.value })} placeholder="Horas/mes" aria-label="Horas mensuales" title="Horas laborales del personal directo; se usan para calcular el costo por minuto." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+                <input type="number" min="0" max="100" step="0.01" value={newRol.prov_pct} onChange={(event) => setNewRol({ ...newRol, prov_pct: event.target.value })} placeholder="% provisiones" aria-label="Porcentaje de provisiones" title="Porcentaje adicional para prestaciones y seguridad social." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
               </label>
             </>
           )}
+
           <div className="flex items-end">
             <button type="submit" disabled={creating} className="w-full rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-60">
               {creating ? 'Creando...' : 'Adicionar personal'}
@@ -228,50 +301,82 @@ export default function Personal() {
           <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
             <tr>
               <th className="p-3">Cargo / rol</th>
-              <th className="p-3">Tipo</th>
+              <th className="p-3">Categoría</th>
+              <th className="p-3">Sede</th>
               <th className="p-3">Sueldo base</th>
               <th className="p-3">% provisiones</th>
-              <th className="p-3">Horas/mes</th>
-              <th className="p-3">Costo/hora</th>
-              <th className="p-3">Costo/mín</th>
+              <th className="p-3">Costo</th>
               <th className="p-3">Acción</th>
             </tr>
           </thead>
           <tbody>
             {personal.map((rol) => {
-              const esHonorario = String(rol.tipo_vinculacion || '').toLowerCase() === 'honorarios';
+              const metodo = metodoDe(rol) || 'minutos';
+              const esHonorario = metodo === 'fijo_examen';
+              const esAdmin = metodo === 'nomina_sede';
+              const opcionesCategoria = categorias.some((categoria) => categoria.id === rol.categoria_id) || !rol.categoria_id
+                ? categorias
+                : [
+                    ...categorias,
+                    {
+                      id: rol.categoria_id,
+                      nombre: rol.categoria_nombre || rol.categoria_id,
+                      metodo_costo: rol.metodo_costo,
+                    },
+                  ];
 
               return (
                 <tr key={rol.id} className="border-t border-slate-200">
                   <td className="p-3 font-semibold text-slate-900">{rol.cargo || rol.nombre}</td>
                   <td className="p-3">
                     <select
-                      aria-label={`Tipo de vinculación de ${rol.cargo || rol.id}`}
-                      title="Directo: nómina y costo por minutos. Honorarios: costo fijo por examen."
+                      aria-label={`Categoría de ${rol.cargo || rol.id}`}
+                      title="Categoría y método de costo del rol."
                       disabled={!esAdministrador}
-                      value={rol.tipo_vinculacion || 'directo'}
-                      onChange={(event) => cambiarTipoRol(rol.id, event.target.value)}
-                      className="w-36 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      value={rol.categoria_id || ''}
+                      onChange={(event) => cambiarCategoriaRol(rol.id, event.target.value)}
+                      className="w-56 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {TIPOS_VINCULACION.map((tipo) => (
-                        <option key={tipo.value} value={tipo.value}>{tipo.label}</option>
+                      {opcionesCategoria.map((categoria) => (
+                        <option key={categoria.id} value={categoria.id}>
+                          {categoria.nombre} · {ETIQUETAS_METODO_CORTO[categoria.metodo_costo] || categoria.metodo_costo}
+                        </option>
                       ))}
                     </select>
                   </td>
+                  <td className="p-3">
+                    {esAdmin ? (
+                      <select
+                        aria-label={`Sede de ${rol.cargo || rol.id}`}
+                        title="Sede a la que se suma la nómina administrativa."
+                        disabled={!esAdministrador}
+                        value={rol.sede_id || ''}
+                        onChange={(event) => updateField(rol.id, 'sede_id', event.target.value)}
+                        className="w-40 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <option value="">Selecciona...</option>
+                        {sedes.map((sede) => (
+                          <option key={sede.id} value={sede.id}>{sede.nombre}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </td>
 
                   {esHonorario ? (
-                    <td colSpan={5} className="p-3 text-xs text-slate-500">
+                    <td colSpan={3} className="p-3 text-xs text-slate-500">
                       Costo fijo por examen. Se configura en <strong>Exámenes → Honorarios fijos</strong>.
                     </td>
                   ) : (
                     <>
                       <td className="p-3">
-                        <input
+                        <MonedaInput
                           aria-label={`Sueldo base de ${rol.cargo || rol.id}`}
                           title="Valor mensual antes de provisiones."
                           disabled={!esAdministrador}
                           value={rol.sueldo_base ?? 0}
-                          onChange={(event) => updateField(rol.id, 'sueldo_base', event.target.value)}
+                          onChange={(valor) => updateField(rol.id, 'sueldo_base', valor)}
                           className="w-36 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                         />
                       </td>
@@ -279,27 +384,29 @@ export default function Personal() {
                         <input
                           aria-label={`Provisiones de ${rol.cargo || rol.id}`}
                           title="Porcentaje adicional para prestaciones y seguridad social."
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
                           disabled={!esAdministrador}
                           value={rol.prov_pct ?? 0}
                           onChange={(event) => updateField(rol.id, 'prov_pct', event.target.value)}
                           className="w-24 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                         />
                       </td>
-                      <td className="p-3">
-                        <input
-                          aria-label={`Horas mensuales de ${rol.cargo || rol.id}`}
-                          title="Horas laborales del personal directo; se usan para calcular el costo por minuto."
-                          disabled={!esAdministrador}
-                          value={rol.horas_mes ?? 1}
-                          onChange={(event) => updateField(rol.id, 'horas_mes', event.target.value)}
-                          className="w-24 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                        />
-                      </td>
-                      <td className="p-3 text-slate-600" title={`Costo por hora calculado con la fórmula costo_minuto. ${etiquetaTipo(rol.tipo_vinculacion)}.`}>
-                        {rol.costo_hora === undefined || rol.costo_hora === null ? '—' : formatCosto(rol.costo_hora)}
-                      </td>
-                      <td className="p-3 text-slate-600" title="Costo por minuto calculado con la fórmula costo_minuto de Configuración.">
-                        {rol.costo_minuto === undefined || rol.costo_minuto === null ? '—' : formatCosto(rol.costo_minuto)}
+                      <td className="p-3 text-slate-600" title={`Método: ${ETIQUETAS_METODO[metodo] || metodo}.`}>
+                        {esAdmin ? (
+                          <>
+                            <div className="font-medium text-slate-800">{formatearMoneda(rol.costo_mensual)} / mes</div>
+                            <div className="text-[10px] text-slate-400">Se suma a la nómina administrativa de la sede</div>
+                          </>
+                        ) : (
+                          <>
+                            <div>{formatearMoneda(rol.costo_hora)} / hora</div>
+                            <div>{formatearMoneda(rol.costo_minuto)} / minuto</div>
+                            <div className="text-[10px] text-slate-400">{formatearMoneda(rol.costo_mensual)} / mes con provisiones</div>
+                          </>
+                        )}
                       </td>
                     </>
                   )}

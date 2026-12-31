@@ -1,6 +1,8 @@
 const pool = require('../config/db');
 const { responderError } = require('../utils/httpErrors');
 const { validarTexto, validarNumero, validarIdNumerico } = require('../utils/validators');
+const { obtenerRubrosCostos } = require('../services/catalogosService');
+const { construirCostosFijosPorRubro } = require('../services/costosFijosService');
 
 const SELECT_SEDE = `
   id,
@@ -72,10 +74,18 @@ const getSedes = async (req, res) => {
         ${SELECT_SEDE},
         COALESCE((
           SELECT json_agg(
-            json_build_object('id', ca.id, 'nombre', ca.nombre, 'valor_mensual', ca.valor_mensual)
+            json_build_object(
+              'id', ca.id,
+              'nombre', ca.nombre,
+              'valor_mensual', ca.valor_mensual,
+              'rubro_id', ca.rubro_id,
+              'rubro_nombre', r.nombre,
+              'rubro_grupo', r.grupo
+            )
             ORDER BY ca.id
           )
           FROM sedes_costos_adicionales ca
+          LEFT JOIN rubros_costos r ON r.id = ca.rubro_id
           WHERE ca.sede_id = sedes.id
         ), '[]'::json) AS costos_adicionales,
         COALESCE((
@@ -83,6 +93,23 @@ const getSedes = async (req, res) => {
           FROM sedes_costos_adicionales ca
           WHERE ca.sede_id = sedes.id
         ), 0) AS otros_costos_fijos,
+        COALESCE((
+          SELECT SUM(p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100))
+          FROM personal_cargos p
+          JOIN categorias_personal c ON c.id = p.categoria_id
+          WHERE p.sede_id = sedes.id
+            AND c.metodo_costo = 'nomina_sede'
+        ), 0) AS nomina_admin_personal,
+        (
+          COALESCE(nomina_admin, 0) +
+          COALESCE((
+            SELECT SUM(p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100))
+            FROM personal_cargos p
+            JOIN categorias_personal c ON c.id = p.categoria_id
+            WHERE p.sede_id = sedes.id
+              AND c.metodo_costo = 'nomina_sede'
+          ), 0)
+        ) AS admin_total,
         (
           COALESCE(arriendo_mensual, 0) +
           COALESCE(servicios_publicos, 0) +
@@ -92,13 +119,32 @@ const getSedes = async (req, res) => {
             SELECT SUM(ca.valor_mensual)
             FROM sedes_costos_adicionales ca
             WHERE ca.sede_id = sedes.id
+          ), 0) +
+          COALESCE((
+            SELECT SUM(p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100))
+            FROM personal_cargos p
+            JOIN categorias_personal c ON c.id = p.categoria_id
+            WHERE p.sede_id = sedes.id
+              AND c.metodo_costo = 'nomina_sede'
           ), 0)
         ) AS total_costos_fijos
       FROM sedes
       ORDER BY id ASC;
     `);
 
-    return res.json(result.rows);
+    const rubros = await obtenerRubrosCostos();
+    const sedes = result.rows.map((sede) => ({
+      ...sede,
+      costos_fijos_por_rubro: construirCostosFijosPorRubro({
+        sede,
+        adicionales: Array.isArray(sede.costos_adicionales)
+          ? sede.costos_adicionales
+          : [],
+        rubros,
+      }),
+    }));
+
+    return res.json(sedes);
   } catch (error) {
     return responderError(res, error, 'getSedes');
   }
@@ -153,10 +199,12 @@ const getCostosAdicionalesSede = async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT id, nombre, valor_mensual
-       FROM sedes_costos_adicionales
-       WHERE sede_id = $1
-       ORDER BY id ASC;`,
+      `SELECT ca.id, ca.nombre, ca.valor_mensual, ca.rubro_id,
+              r.nombre AS rubro_nombre, r.grupo AS rubro_grupo
+       FROM sedes_costos_adicionales ca
+       LEFT JOIN rubros_costos r ON r.id = ca.rubro_id
+       WHERE ca.sede_id = $1
+       ORDER BY ca.id ASC;`,
       [id]
     );
 
@@ -180,11 +228,28 @@ const createCostoAdicionalSede = async (req, res) => {
       min: 0,
       max: 1_000_000_000_000,
     });
+    const rubroId = validarTexto(body.rubro_id, {
+      campo: 'El rubro del costo adicional',
+      max: 50,
+    });
 
     const sedeRes = await pool.query('SELECT id FROM sedes WHERE id = $1;', [id]);
 
     if (sedeRes.rows.length === 0) {
       return res.status(404).json({ error: 'Sede no encontrada' });
+    }
+
+    const rubroRes = await pool.query(
+      'SELECT id, activo FROM rubros_costos WHERE id = $1;',
+      [rubroId]
+    );
+
+    if (rubroRes.rows.length === 0) {
+      return res.status(400).json({ error: 'El rubro indicado no existe.' });
+    }
+
+    if (!rubroRes.rows[0].activo) {
+      return res.status(400).json({ error: 'El rubro indicado está inactivo.' });
     }
 
     const duplicado = await pool.query(
@@ -201,15 +266,24 @@ const createCostoAdicionalSede = async (req, res) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO sedes_costos_adicionales (sede_id, nombre, valor_mensual)
-       VALUES ($1, $2, $3)
-       RETURNING id, nombre, valor_mensual;`,
-      [id, nombre, valor]
+      `INSERT INTO sedes_costos_adicionales (sede_id, nombre, valor_mensual, rubro_id)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id;`,
+      [id, nombre, valor, rubroId]
+    );
+
+    const costoCreado = await pool.query(
+      `SELECT ca.id, ca.nombre, ca.valor_mensual, ca.rubro_id,
+              r.nombre AS rubro_nombre, r.grupo AS rubro_grupo
+       FROM sedes_costos_adicionales ca
+       LEFT JOIN rubros_costos r ON r.id = ca.rubro_id
+       WHERE ca.id = $1;`,
+      [result.rows[0].id]
     );
 
     return res.status(201).json({
       message: 'Costo adicional creado correctamente',
-      data: result.rows[0],
+      data: costoCreado.rows[0],
     });
   } catch (error) {
     return responderError(res, error, 'createCostoAdicionalSede');
@@ -231,6 +305,10 @@ const updateCostoAdicionalSede = async (req, res) => {
       min: 0,
       max: 1_000_000_000_000,
     });
+    const rubroId = validarTexto(body.rubro_id, {
+      campo: 'El rubro del costo adicional',
+      max: 50,
+    });
 
     const actualRes = await pool.query(
       'SELECT id FROM sedes_costos_adicionales WHERE id = $1 AND sede_id = $2;',
@@ -239,6 +317,19 @@ const updateCostoAdicionalSede = async (req, res) => {
 
     if (actualRes.rows.length === 0) {
       return res.status(404).json({ error: 'Costo adicional no encontrado' });
+    }
+
+    const rubroRes = await pool.query(
+      'SELECT id, activo FROM rubros_costos WHERE id = $1;',
+      [rubroId]
+    );
+
+    if (rubroRes.rows.length === 0) {
+      return res.status(400).json({ error: 'El rubro indicado no existe.' });
+    }
+
+    if (!rubroRes.rows[0].activo) {
+      return res.status(400).json({ error: 'El rubro indicado está inactivo.' });
     }
 
     const duplicado = await pool.query(
@@ -258,15 +349,25 @@ const updateCostoAdicionalSede = async (req, res) => {
       `UPDATE sedes_costos_adicionales
        SET nombre = $1,
            valor_mensual = $2,
+           rubro_id = $3,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3 AND sede_id = $4
-       RETURNING id, nombre, valor_mensual;`,
-      [nombre, valor, costoId, id]
+       WHERE id = $4 AND sede_id = $5
+       RETURNING id, nombre, valor_mensual, rubro_id;`,
+      [nombre, valor, rubroId, costoId, id]
+    );
+
+    const costoActualizado = await pool.query(
+      `SELECT ca.id, ca.nombre, ca.valor_mensual, ca.rubro_id,
+              r.nombre AS rubro_nombre, r.grupo AS rubro_grupo
+       FROM sedes_costos_adicionales ca
+       LEFT JOIN rubros_costos r ON r.id = ca.rubro_id
+       WHERE ca.id = $1;`,
+      [result.rows[0].id]
     );
 
     return res.json({
       message: 'Costo adicional actualizado correctamente',
-      data: result.rows[0],
+      data: costoActualizado.rows[0],
     });
   } catch (error) {
     return responderError(res, error, 'updateCostoAdicionalSede');
@@ -281,7 +382,7 @@ const deleteCostoAdicionalSede = async (req, res) => {
     const result = await pool.query(
       `DELETE FROM sedes_costos_adicionales
        WHERE id = $1 AND sede_id = $2
-       RETURNING id, nombre, valor_mensual;`,
+       RETURNING id, nombre, valor_mensual, rubro_id;`,
       [costoId, id]
     );
 

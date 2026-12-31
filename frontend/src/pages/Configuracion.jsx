@@ -3,9 +3,30 @@ import AyudaPantalla from '../components/AyudaPantalla';
 import ConfiguracionFormulas from '../components/configuracion/ConfiguracionFormulas';
 import ConfiguracionUsuarios from '../components/configuracion/ConfiguracionUsuarios';
 import ConfiguracionRoles from '../components/configuracion/ConfiguracionRoles';
+import ConfiguracionParametros from '../components/configuracion/ConfiguracionParametros';
+import ConfiguracionCategoriasPersonal from '../components/configuracion/ConfiguracionCategoriasPersonal';
+import ConfiguracionRubrosCostos from '../components/configuracion/ConfiguracionRubrosCostos';
 import { useAuth } from '../context/AuthContext';
 
 const TABS = [
+  {
+    id: 'parametros',
+    label: 'Parámetros de costos',
+    permiso: 'parametros.ver',
+    Componente: ConfiguracionParametros,
+  },
+  {
+    id: 'categorias',
+    label: 'Categorías de personal',
+    permiso: 'catalogos.ver',
+    Componente: ConfiguracionCategoriasPersonal,
+  },
+  {
+    id: 'rubros',
+    label: 'Rubros de costos',
+    permiso: 'catalogos.ver',
+    Componente: ConfiguracionRubrosCostos,
+  },
   {
     id: 'formulas',
     label: 'Fórmulas de costos',
@@ -54,6 +75,9 @@ export default function Configuracion() {
           Los cambios se registran en Auditoría.
         </p>
         <ul className="list-disc space-y-1 pl-5">
+          <li><strong>Parámetros de costos:</strong> horas mensuales globales del personal directo (inicialmente 182).</li>
+          <li><strong>Categorías de personal:</strong> crea categorías y define su método de costo (minutos, fijo por examen o nómina de sede).</li>
+          <li><strong>Rubros de costos:</strong> crea clasificaciones para los costos adicionales por sede y consulta su detalle en el Evaluador.</li>
           <li><strong>Fórmulas de costos:</strong> define cómo se calculan el costo por minuto, la mano de obra, los insumos, el costo fijo, el costo total, la utilidad y el margen.</li>
           <li><strong>Usuarios:</strong> crea cuentas, asigna rol y sede, restablece contraseñas y activa o desactiva usuarios.</li>
           <li><strong>Roles y permisos:</strong> crea roles y define qué módulos puede ver y editar cada uno.</li>

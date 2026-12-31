@@ -94,9 +94,10 @@ const getExamenes = async (req, res) => {
           )
           FROM examen_roles_minutos erm
           JOIN personal_cargos pc ON pc.id = erm.rol_id
+          JOIN categorias_personal cp ON cp.id = pc.categoria_id
           WHERE erm.examen_id = e.id
             AND LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
-            AND LOWER(pc.tipo_vinculacion) <> 'honorarios'
+            AND cp.metodo_costo = 'minutos'
             AND erm.minutos > 0
         ), '[]'::json) AS roles,
         COALESCE((
@@ -105,7 +106,10 @@ const getExamenes = async (req, res) => {
             ORDER BY eh.rol_id
           )
           FROM examen_honorarios eh
+          JOIN personal_cargos pc ON pc.id = eh.rol_id
+          JOIN categorias_personal cp ON cp.id = pc.categoria_id
           WHERE eh.examen_id = e.id
+            AND cp.metodo_costo = 'fijo_examen'
             AND eh.costo_fijo > 0
         ), '[]'::json) AS honorarios
       FROM examenes e
@@ -282,8 +286,10 @@ const obtenerRolesExamen = async (req, res) => {
          pc.cargo
        FROM examen_roles_minutos erm
        JOIN personal_cargos pc ON pc.id = erm.rol_id
+       JOIN categorias_personal cp ON cp.id = pc.categoria_id
        WHERE erm.examen_id = $1
          AND LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
+         AND cp.metodo_costo = 'minutos'
        ORDER BY pc.cargo ASC;`,
       [id]
     );
@@ -361,7 +367,10 @@ const actualizarRolesExamen = async (req, res) => {
 
     if (idsRoles.length > 0) {
       const rolesRes = await pool.query(
-        'SELECT id, tipo_vinculacion FROM personal_cargos WHERE id = ANY($1::text[]);',
+        `SELECT p.id, c.metodo_costo
+         FROM personal_cargos p
+         JOIN categorias_personal c ON c.id = p.categoria_id
+         WHERE p.id = ANY($1::text[]);`,
         [idsRoles]
       );
 
@@ -369,19 +378,19 @@ const actualizarRolesExamen = async (req, res) => {
         return res.status(400).json({ error: 'Alguno de los roles indicados no existe.' });
       }
 
-      const tipos = new Map(
-        rolesRes.rows.map((rol) => [String(rol.id).toLowerCase(), rol.tipo_vinculacion])
+      const metodos = new Map(
+        rolesRes.rows.map((rol) => [String(rol.id).toLowerCase(), rol.metodo_costo])
       );
 
-      if (filas.some((fila) => tipos.get(fila.rolId.toLowerCase()) !== 'directo')) {
+      if (filas.some((fila) => metodos.get(fila.rolId.toLowerCase()) !== 'minutos')) {
         return res.status(400).json({
-          error: 'Los roles por minutos deben ser de tipo directo. Los honorarios se configuran con costo fijo por examen.',
+          error: 'Los roles por minutos deben tener una categoría con método de costo por minutos.',
         });
       }
 
-      if (filasHonorarios.some((fila) => tipos.get(fila.rolId.toLowerCase()) !== 'honorarios')) {
+      if (filasHonorarios.some((fila) => metodos.get(fila.rolId.toLowerCase()) !== 'fijo_examen')) {
         return res.status(400).json({
-          error: 'Los costos fijos solo se pueden asignar a roles de tipo honorarios.',
+          error: 'Los costos fijos solo se pueden asignar a roles con método de costo fijo por examen.',
         });
       }
     }

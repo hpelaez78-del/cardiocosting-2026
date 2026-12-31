@@ -3,13 +3,7 @@ import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
 import { useSedeContext } from '../context/SedeContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
-
-const formatCOP = (value) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(Number(value) || 0);
+import { formatearMoneda, formatearNumero } from '../utils/formato';
 
 export default function EvaluadorSede() {
   const { sedes, selectedSede, setSelectedSede } = useSedeContext();
@@ -99,10 +93,12 @@ export default function EvaluadorSede() {
           <li><strong>Sede:</strong> sede evaluada. El costo fijo se prorratea según su volumen.</li>
           <li><strong>Convenio:</strong> tarifa con la que se valora cada examen.</li>
           <li><strong>Tarifa convenio:</strong> precio acordado para el examen en el convenio seleccionado.</li>
-          <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario, incluidos los costos fijos adicionales de la sede.</li>
+          <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario, incluidos los costos fijos adicionales y la nómina administrativa de la sede.</li>
+          <li><strong>Costos fijos por rubro:</strong> muestra el detalle mensual de arrendamiento, servicios, nómina administrativa, mantenimiento y costos adicionales clasificados por rubro.</li>
           <li><strong>Desglose:</strong> pulsa <strong>Desglose</strong> en un examen para ver personal directo, honorarios, insumos, depreciación, costo fijo y el detalle de los roles que aportan minutos.</li>
-          <li><strong>Personal directo:</strong> se cargan en Personal con sueldo, provisiones y horas, y se asignan por minutos en Exámenes.</li>
+          <li><strong>Personal directo:</strong> se cargan en Personal con sueldo y provisiones, y se asignan por minutos en Exámenes. El costo por minuto usa las horas mensuales globales configuradas en Parámetros de costos.</li>
           <li><strong>Personal por honorarios:</strong> se carga en Personal y su costo es un valor fijo por examen, que se define en Exámenes → Honorarios fijos.</li>
+          <li><strong>Personal administrativo:</strong> su nómina se suma al costo fijo de la sede seleccionada; no se asigna por minutos a los exámenes.</li>
           <li><strong>Utilidad:</strong> tarifa menos costo total.</li>
           <li><strong>Margen %:</strong> utilidad dividida por la tarifa. Un margen negativo indica que la tarifa no cubre el costo.</li>
         </ul>
@@ -154,7 +150,43 @@ export default function EvaluadorSede() {
       {loading ? (
         <p className="text-slate-600">Calculando estructura de costos...</p>
       ) : evaluacion?.evaluacion?.length ? (
-        <div className="overflow-x-auto rounded-lg bg-white shadow">
+        <>
+          {Array.isArray(evaluacion.costosFijosPorRubro) && evaluacion.costosFijosPorRubro.length > 0 && (
+            <div className="mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow">
+              <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Costos fijos mensuales</p>
+                  <h2 className="mt-1 text-lg font-bold text-slate-900">Detalle por rubro de la sede</h2>
+                </div>
+                <div className="text-right text-xs text-slate-500">
+                  <p>Nómina administrativa desde Personal: <strong className="text-slate-700">{formatearMoneda(evaluacion.nominaAdminPersonal)}</strong></p>
+                  <p className="mt-1">Total costos fijos: <strong className="text-slate-700">{formatearMoneda(evaluacion.costosFijosPorRubro.reduce((suma, rubro) => suma + (Number(rubro.valorMensual) || 0), 0))}</strong></p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-xs text-slate-600">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[10px] uppercase tracking-[0.12em] text-slate-500">
+                      <th className="py-2 pr-3">Rubro</th>
+                      <th className="py-2 pr-3">Grupo</th>
+                      <th className="py-2 text-right">Valor mensual</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {evaluacion.costosFijosPorRubro.map((rubro) => (
+                      <tr key={rubro.rubroId} className="border-b border-slate-100 last:border-0">
+                        <td className="py-2 pr-3 font-medium text-slate-700">{rubro.rubroNombre}</td>
+                        <td className="py-2 pr-3">{rubro.grupo}</td>
+                        <td className="py-2 text-right font-semibold text-slate-700">{formatearMoneda(rubro.valorMensual)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-lg bg-white shadow">
           <div className="border-b border-slate-200 px-4 py-3 text-xs text-slate-500">
             Convenio aplicado: <span className="font-semibold text-slate-700">{evaluacion.convenioNombre || 'Tarifa SOAT de referencia'}</span>
           </div>
@@ -188,16 +220,16 @@ export default function EvaluadorSede() {
                           </button>
                         </div>
                       </td>
-                      <td className="p-3">{formatCOP(item.tarifaConvenio)}</td>
-                      <td className="p-3 text-red-600">{formatCOP(item.costoTotal)}</td>
+                      <td className="p-3">{formatearMoneda(item.tarifaConvenio)}</td>
+                      <td className="p-3 text-red-600">{formatearMoneda(item.costoTotal)}</td>
                       <td className={`p-3 font-bold ${Number(item.utilidad || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {formatCOP(item.utilidad)}
+                        {formatearMoneda(item.utilidad)}
                       </td>
                       <td className="p-3">
                         <span className={`rounded px-2 py-1 text-xs font-semibold ${Number(item.utilidad || 0) >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
                           {item.margenPct === null || item.margenPct === undefined
                             ? '—'
-                            : `${Number(item.margenPct).toFixed(1)}%`}
+                            : `${formatearNumero(item.margenPct, 1)}%`}
                         </span>
                       </td>
                     </tr>
@@ -215,7 +247,7 @@ export default function EvaluadorSede() {
                             ].map((componente) => (
                               <div key={componente.label} className="rounded-xl border border-slate-200 bg-white p-3" title={componente.help}>
                                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{componente.label}</p>
-                                <p className="mt-1 text-sm font-semibold text-slate-800">{formatCOP(componente.value)}</p>
+                                <p className="mt-1 text-sm font-semibold text-slate-800">{formatearMoneda(componente.value)}</p>
                                 <p className="mt-1 text-[10px] leading-4 text-slate-500">{componente.help}</p>
                               </div>
                             ))}
@@ -235,7 +267,7 @@ export default function EvaluadorSede() {
                                   <thead>
                                     <tr className="border-b border-slate-200 text-[10px] uppercase tracking-[0.12em] text-slate-500">
                                       <th className="py-2 pr-3">Cargo / rol</th>
-                                      <th className="py-2 pr-3">Tipo</th>
+                                      <th className="py-2 pr-3">Categoría / método</th>
                                       <th className="py-2 pr-3 text-right">Minutos</th>
                                       <th className="py-2 pr-3 text-right">Costo/min</th>
                                       <th className="py-2 pr-3 text-right">Costo fijo</th>
@@ -243,28 +275,35 @@ export default function EvaluadorSede() {
                                     </tr>
                                   </thead>
                                   <tbody>
-                                    {detallePersonal.map((rol) => (
-                                      <tr key={`${rol.rolId}-${rol.tipoVinculacion}`} className="border-b border-slate-100 last:border-0">
-                                        <td className="py-2 pr-3 font-medium text-slate-700">{rol.cargo || rol.rolId}</td>
-                                        <td className="py-2 pr-3">
-                                          <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase ring-1 ${rol.tipoVinculacion === 'honorarios' ? 'bg-cyan-50 text-cyan-700 ring-cyan-200' : 'bg-lime-50 text-lime-700 ring-lime-200'}`}>
-                                            {rol.tipoVinculacion === 'honorarios' ? 'Honorarios' : 'Directo'}
-                                          </span>
-                                        </td>
-                                        <td className="py-2 pr-3 text-right">
-                                          {rol.tipoVinculacion === 'honorarios'
-                                            ? '—'
-                                            : Number(rol.minutos || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 })}
-                                        </td>
-                                        <td className="py-2 pr-3 text-right">
-                                          {rol.tipoVinculacion === 'honorarios' ? '—' : formatCOP(rol.costoMinuto)}
-                                        </td>
-                                        <td className="py-2 pr-3 text-right">
-                                          {rol.tipoVinculacion === 'honorarios' ? formatCOP(rol.costoFijo) : '—'}
-                                        </td>
-                                        <td className="py-2 text-right font-semibold text-slate-700">{formatCOP(rol.costo)}</td>
-                                      </tr>
-                                    ))}
+                                    {detallePersonal.map((rol) => {
+                                      const esHonorario = rol.metodoCosto === 'fijo_examen' || rol.tipoVinculacion === 'honorarios';
+
+                                      return (
+                                        <tr key={`${rol.rolId}-${rol.metodoCosto || rol.tipoVinculacion}`} className="border-b border-slate-100 last:border-0">
+                                          <td className="py-2 pr-3 font-medium text-slate-700">{rol.cargo || rol.rolId}</td>
+                                          <td className="py-2 pr-3">
+                                            <div className="flex flex-col gap-1">
+                                              <span>{rol.categoria || '—'}</span>
+                                              <span className={`w-fit rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase ring-1 ${esHonorario ? 'bg-cyan-50 text-cyan-700 ring-cyan-200' : 'bg-lime-50 text-lime-700 ring-lime-200'}`}>
+                                                {esHonorario ? 'Honorario fijo' : 'Directo por minutos'}
+                                              </span>
+                                            </div>
+                                          </td>
+                                          <td className="py-2 pr-3 text-right">
+                                            {esHonorario
+                                              ? '—'
+                                              : Number(rol.minutos || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 })}
+                                          </td>
+                                          <td className="py-2 pr-3 text-right">
+                                            {esHonorario ? '—' : formatearMoneda(rol.costoMinuto)}
+                                          </td>
+                                          <td className="py-2 pr-3 text-right">
+                                            {esHonorario ? formatearMoneda(rol.costoFijo) : '—'}
+                                          </td>
+                                          <td className="py-2 text-right font-semibold text-slate-700">{formatearMoneda(rol.costo)}</td>
+                                        </tr>
+                                      );
+                                    })}
                                   </tbody>
                                 </table>
                               </div>
@@ -283,6 +322,7 @@ export default function EvaluadorSede() {
             </tbody>
           </table>
         </div>
+        </>
       ) : (
         <p className="text-gray-500">Seleccione una sede para ver el análisis de costos.</p>
       )}

@@ -8,12 +8,12 @@ const DEFINICIONES = {
   costo_minuto: {
     clave: 'costo_minuto',
     nombre: 'Costo por minuto',
-    descripcion: 'Costo de un minuto de un rol según su sueldo u honorario mensual, provisiones y horas.',
+    descripcion: 'Costo de un minuto del personal directo según su sueldo, provisiones y las horas mensuales globales configuradas.',
     expresion: 'sueldo_base * (1 + provisiones_pct / 100) / horas_mes / 60',
     variables: [
-      { clave: 'sueldo_base', nombre: 'Sueldo u honorario mensual', descripcion: 'Valor mensual del rol: sueldo base si es directo u honorario si es por honorarios.' },
-      { clave: 'provisiones_pct', nombre: 'Provisiones %', descripcion: 'Porcentaje de provisiones sobre el sueldo. Para honorarios normalmente se usa 0%.' },
-      { clave: 'horas_mes', nombre: 'Horas al mes', descripcion: 'Horas laborales o de dedicación del rol al mes.' },
+      { clave: 'sueldo_base', nombre: 'Sueldo base mensual', descripcion: 'Valor mensual del rol directo.' },
+      { clave: 'provisiones_pct', nombre: 'Provisiones %', descripcion: 'Porcentaje de provisiones sobre el sueldo del personal directo.' },
+      { clave: 'horas_mes', nombre: 'Horas mensuales globales', descripcion: 'Horas mensuales globales de Configuración para el personal directo (inicialmente 182).' },
     ],
   },
   costo_personal: {
@@ -22,8 +22,8 @@ const DEFINICIONES = {
     descripcion: 'Costo de mano de obra por examen: personal directo por minutos + honorarios con costo fijo por examen.',
     expresion: 'costo_minutos_directos + costo_honorarios_fijos',
     variables: [
-      { clave: 'costo_minutos_directos', nombre: 'Costo minutos directos', descripcion: 'Costo total de los minutos del personal directo del examen, incluyendo medico/asistencial si están clasificados como directos.' },
-      { clave: 'costo_honorarios_fijos', nombre: 'Honorarios fijos', descripcion: 'Suma de los costos fijos por examen del personal clasificado como honorarios.' },
+      { clave: 'costo_minutos_directos', nombre: 'Costo minutos directos', descripcion: 'Costo total de los minutos del personal directo del examen (categorías con método de costo por minutos), incluyendo medico/asistencial si están clasificados como directos.' },
+      { clave: 'costo_honorarios_fijos', nombre: 'Honorarios fijos', descripcion: 'Suma de los costos fijos por examen del personal con método de costo fijo por examen.' },
       { clave: 'costo_minutos_medico', nombre: 'Costo minutos médico', descripcion: 'Costo de los minutos médicos base del examen (solo aplica si el rol medico es directo).' },
       { clave: 'costo_minutos_asistencial', nombre: 'Costo minutos asistencial', descripcion: 'Costo de los minutos asistenciales base del examen (solo aplica si el rol asistencial es directo).' },
       { clave: 'costo_minutos_roles_directos', nombre: 'Costo roles directos', descripcion: 'Costo de los roles adicionales directos por minutos.' },
@@ -51,7 +51,7 @@ const DEFINICIONES = {
     descripcion: 'Parte del costo fijo mensual de la sede que se asigna a cada unidad de volumen.',
     expresion: 'costos_fijos / volumen',
     variables: [
-      { clave: 'costos_fijos', nombre: 'Costos fijos de la sede', descripcion: 'Suma de los costos fijos base y adicionales de la sede.' },
+      { clave: 'costos_fijos', nombre: 'Costos fijos de la sede', descripcion: 'Suma de los costos fijos base, adicionales y de la nómina administrativa de la sede.' },
       { clave: 'volumen', nombre: 'Volumen de la sede', descripcion: 'Volumen mensual de la sede.' },
     ],
   },
@@ -102,7 +102,7 @@ const ORDEN_FORMULAS = [
 const VALORES_MUESTRA = {
   sueldo_base: 5_000_000,
   provisiones_pct: 52,
-  horas_mes: 160,
+  horas_mes: 182,
   minutos_medico: 30,
   minutos_asistencial: 20,
   costo_minuto_medico: 1_000,

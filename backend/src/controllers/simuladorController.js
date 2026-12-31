@@ -16,6 +16,7 @@ const {
   construirDetallePersonal,
 } = require('../services/rolesExtraService');
 const { obtenerFormulas } = require('../services/formulaService');
+const { obtenerHorasMesDirectos } = require('../services/catalogosService');
 const { responderError } = require('../utils/httpErrors');
 const { validarNumero, errorValidacion } = require('../utils/validators');
 
@@ -59,6 +60,13 @@ const simularEscenario = async (req, res) => {
            FROM sedes_costos_adicionales ca
            WHERE ca.sede_id = sedes.id
          ), 0) AS otros_costos_fijos,
+         COALESCE((
+           SELECT SUM(p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100))
+           FROM personal_cargos p
+           JOIN categorias_personal c ON c.id = p.categoria_id
+           WHERE p.sede_id = sedes.id
+             AND c.metodo_costo = 'nomina_sede'
+         ), 0) AS nomina_admin_personal,
          volumen_mensual_esperado AS volumen
        FROM sedes
        WHERE id = $1;`,
@@ -71,6 +79,7 @@ const simularEscenario = async (req, res) => {
 
     const sedeBase = sedeRes.rows[0];
     const formulas = await obtenerFormulas();
+    const horasDirectos = await obtenerHorasMesDirectos();
     const ajustesSedeValidos = ajustesSede || {};
     const sedeSimulada = {
       ...sedeBase,
@@ -97,13 +106,17 @@ const simularEscenario = async (req, res) => {
 
     const rolesRes = await pool.query(`
       SELECT
-        id,
-        cargo AS nombre,
-        sueldo_base,
-        porcentaje_provisiones AS prov_pct,
-        horas_mes,
-        tipo_vinculacion
-      FROM personal_cargos;
+        p.id,
+        p.cargo AS nombre,
+        p.sueldo_base,
+        p.porcentaje_provisiones AS prov_pct,
+        p.horas_mes,
+        p.categoria_id,
+        c.nombre AS categoria_nombre,
+        c.metodo_costo,
+        p.sede_id
+      FROM personal_cargos p
+      JOIN categorias_personal c ON c.id = p.categoria_id;
     `);
 
     const rolesMap = {};
@@ -114,20 +127,20 @@ const simularEscenario = async (req, res) => {
 
       const sueldo = ajustarNumero(ajuste.sueldo_base, Number(rol.sueldo_base), `${claveRol}: sueldo simulado`);
       const prov = ajustarNumero(ajuste.prov_pct, Number(rol.prov_pct), `${claveRol}: provisiones simuladas`);
-      const horas = ajustarNumero(ajuste.horas_mes, Number(rol.horas_mes), `${claveRol}: horas simuladas`);
 
       if (prov > 100) {
         throw errorValidacion(`${claveRol}: el porcentaje de provisiones no puede superar 100.`);
       }
 
-      if (horas <= 0) {
-        throw errorValidacion(`${claveRol}: las horas mensuales deben ser mayores que cero.`);
-      }
-
-      rolesMap[claveRol] = calcularCostoMinuto(sueldo, prov, horas, formulas);
+      rolesMap[claveRol] = rol.metodo_costo === 'minutos'
+        ? calcularCostoMinuto(sueldo, prov, horasDirectos, formulas)
+        : 0;
       rolesInfo[claveRol] = {
         cargo: rol.cargo || rol.nombre || rol.id,
-        tipo_vinculacion: rol.tipo_vinculacion,
+        categoria_id: rol.categoria_id,
+        categoria_nombre: rol.categoria_nombre,
+        metodo_costo: rol.metodo_costo,
+        sede_id: rol.sede_id,
       };
     });
 

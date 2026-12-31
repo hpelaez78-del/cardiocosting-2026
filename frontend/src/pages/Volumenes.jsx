@@ -3,6 +3,7 @@ import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
+import { formatearNumero } from '../utils/formato';
 
 export default function Volumenes() {
   const { sedes, setSedes, selectedSede, setSelectedSede } = useSedeContext();
@@ -167,7 +168,7 @@ export default function Volumenes() {
                   />
                 </td>
                 <td className="px-4 py-3 text-right">
-                  {totalCalculado > 0 ? `${((Number(item.volumenMes) || 0) / totalCalculado * 100).toFixed(1)}%` : '0.0%'}
+                  {totalCalculado > 0 ? `${formatearNumero(((Number(item.volumenMes) || 0) / totalCalculado) * 100, 1)}%` : '0,0%'}
                 </td>
               </tr>
             ))}

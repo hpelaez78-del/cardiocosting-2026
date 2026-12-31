@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
+import MonedaInput from '../components/MonedaInput';
 import { useAuth } from '../context/AuthContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
 
@@ -168,12 +169,12 @@ export default function Convenios() {
                 <td className="p-3 text-slate-900">{item.examen}</td>
                 <td className="p-3 text-slate-500">{item.codigo_cups || '-'}</td>
                 <td className="p-3">
-                  <input
+                  <MonedaInput
                     aria-label={`Tarifa de ${item.examen}`}
                     title="Valor que paga el convenio por este examen."
                     disabled={!puedeEditar}
                     value={item.tarifa_acordada ?? 0}
-                    onChange={(event) => handleTarifaChange(index, event.target.value)}
+                    onChange={(valor) => handleTarifaChange(index, valor)}
                     className="w-40 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
                   />
                 </td>

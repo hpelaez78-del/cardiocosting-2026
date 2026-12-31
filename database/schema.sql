@@ -3,6 +3,7 @@
 BEGIN;
 
 DROP TABLE IF EXISTS config_formulas CASCADE;
+DROP TABLE IF EXISTS config_parametros CASCADE;
 DROP TABLE IF EXISTS auditoria CASCADE;
 DROP TABLE IF EXISTS simulaciones_historial CASCADE;
 DROP TABLE IF EXISTS tarifas_convenios CASCADE;
@@ -13,11 +14,13 @@ DROP TABLE IF EXISTS examen_roles_minutos CASCADE;
 DROP TABLE IF EXISTS insumos_detalle CASCADE;
 DROP TABLE IF EXISTS examenes CASCADE;
 DROP TABLE IF EXISTS personal_cargos CASCADE;
+DROP TABLE IF EXISTS categorias_personal CASCADE;
 DROP TABLE IF EXISTS rol_permisos CASCADE;
 DROP TABLE IF EXISTS permisos CASCADE;
 DROP TABLE IF EXISTS usuarios CASCADE;
 DROP TABLE IF EXISTS roles CASCADE;
 DROP TABLE IF EXISTS sedes_costos_adicionales CASCADE;
+DROP TABLE IF EXISTS rubros_costos CASCADE;
 DROP TABLE IF EXISTS sedes CASCADE;
 
 -- 1. Módulo de Sedes e Infraestructura
@@ -32,18 +35,34 @@ CREATE TABLE sedes (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 1a. Catálogo configurable de rubros de costos.
+CREATE TABLE rubros_costos (
+    id VARCHAR(50) PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL UNIQUE,
+    grupo VARCHAR(60) NOT NULL,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    es_sistema BOOLEAN NOT NULL DEFAULT FALSE,
+    orden INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 1b. Costos fijos adicionales configurables por sede.
 CREATE TABLE sedes_costos_adicionales (
     id SERIAL PRIMARY KEY,
     sede_id VARCHAR(20) NOT NULL REFERENCES sedes(id) ON DELETE CASCADE,
     nombre VARCHAR(100) NOT NULL,
     valor_mensual NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (valor_mensual >= 0),
+    rubro_id VARCHAR(50) NOT NULL REFERENCES rubros_costos(id),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_sedes_costos_adicionales_sede
     ON sedes_costos_adicionales (sede_id);
+
+CREATE INDEX idx_sedes_costos_adicionales_rubro
+    ON sedes_costos_adicionales (rubro_id);
 
 -- 2. Módulo de Usuarios y Seguridad (RBAC)
 CREATE TABLE roles (
@@ -83,16 +102,41 @@ CREATE TABLE config_formulas (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE config_parametros (
+    clave VARCHAR(60) PRIMARY KEY,
+    valor TEXT NOT NULL,
+    descripcion TEXT,
+    actualizado_por INT REFERENCES usuarios(id) ON DELETE SET NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 3. Módulo de Personal y Tiempos de Atención
+CREATE TABLE categorias_personal (
+    id VARCHAR(50) PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL UNIQUE,
+    metodo_costo VARCHAR(30) NOT NULL
+        CHECK (metodo_costo IN ('minutos', 'fijo_examen', 'nomina_sede')),
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    es_sistema BOOLEAN NOT NULL DEFAULT FALSE,
+    orden INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE personal_cargos (
     id VARCHAR(50) PRIMARY KEY,
     cargo VARCHAR(100) NOT NULL,
+    categoria_id VARCHAR(50) NOT NULL REFERENCES categorias_personal(id),
+    sede_id VARCHAR(20) REFERENCES sedes(id) ON DELETE SET NULL,
     sueldo_base NUMERIC(12,2) NOT NULL,
     porcentaje_provisiones NUMERIC(5,2) DEFAULT 52.00,
-    horas_mes INT DEFAULT 160,
+    horas_mes INT DEFAULT 182,
     tipo_vinculacion VARCHAR(20) NOT NULL DEFAULT 'directo'
-        CHECK (tipo_vinculacion IN ('directo', 'honorarios'))
+        CHECK (tipo_vinculacion IN ('directo', 'honorarios', 'administrativo'))
 );
+
+CREATE INDEX idx_personal_cargos_categoria ON personal_cargos (categoria_id);
+CREATE INDEX idx_personal_cargos_sede ON personal_cargos (sede_id);
 
 -- 4. Módulo de Exámenes y Equipos (CIPS)
 CREATE TABLE examenes (

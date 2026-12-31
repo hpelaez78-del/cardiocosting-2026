@@ -17,13 +17,7 @@ import AyudaPantalla from '../components/AyudaPantalla';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
-
-const formatCOP = (val) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(Number(val) || 0);
+import { formatearMoneda } from '../utils/formato';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -193,7 +187,7 @@ export default function Dashboard() {
   const kpiCards = [
     {
       label: 'Margen mensual estimado',
-      value: formatCOP(totalBalance),
+      value: formatearMoneda(totalBalance),
       tone: 'emerald',
       helper: `${countGanancia} procedimientos ganando`,
     },
@@ -207,7 +201,7 @@ export default function Dashboard() {
       label: 'Sede actual',
       value: sedeActual?.nombre || 'Sin sede',
       tone: 'cyan',
-      helper: `${formatCOP(cfijoUnitActual)} costo fijo unitario`,
+      helper: `${formatearMoneda(cfijoUnitActual)} costo fijo unitario`,
     },
     {
       label: 'Estado general',
@@ -348,14 +342,14 @@ export default function Dashboard() {
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-3 text-right text-slate-600">{formatCOP(row.costoPersonal)}</td>
-                        <td className="px-3 py-3 text-right text-slate-600">{formatCOP(row.costoInsumos)}</td>
-                        <td className="px-3 py-3 text-right text-slate-600">{formatCOP(row.cips)}</td>
-                        <td className="px-3 py-3 text-right text-slate-600">{formatCOP(row.costoFijoProrrateado)}</td>
-                        <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatCOP(row.costoTotal)}</td>
-                        <td className="px-3 py-3 text-right font-semibold text-cyan-700">{formatCOP(row.tarifaConvenio)}</td>
+                        <td className="px-3 py-3 text-right text-slate-600">{formatearMoneda(row.costoPersonal)}</td>
+                        <td className="px-3 py-3 text-right text-slate-600">{formatearMoneda(row.costoInsumos)}</td>
+                        <td className="px-3 py-3 text-right text-slate-600">{formatearMoneda(row.cips)}</td>
+                        <td className="px-3 py-3 text-right text-slate-600">{formatearMoneda(row.costoFijoProrrateado)}</td>
+                        <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatearMoneda(row.costoTotal)}</td>
+                        <td className="px-3 py-3 text-right font-semibold text-cyan-700">{formatearMoneda(row.tarifaConvenio)}</td>
                         <td className={`px-3 py-3 text-right font-bold ${row.utilidad >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                          {formatCOP(row.utilidad)}
+                          {formatearMoneda(row.utilidad)}
                         </td>
                         <td className="px-3 py-3 text-center">
                           <span
@@ -376,14 +370,14 @@ export default function Dashboard() {
                             <div className="rounded-xl border border-slate-200 bg-white p-3">
                               <div className="mb-2 flex items-center justify-between">
                                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Detalle de insumos</p>
-                                <span className="text-xs font-medium text-slate-600">Subtotal: {formatCOP(detalleInsumos.reduce((sum, item) => sum + Number(item.cantidad || 0) * Number(item.valor_unitario || 0), 0))}</span>
+                                <span className="text-xs font-medium text-slate-600">Subtotal: {formatearMoneda(detalleInsumos.reduce((sum, item) => sum + Number(item.cantidad || 0) * Number(item.valor_unitario || 0), 0))}</span>
                               </div>
                               <div className="space-y-1 text-xs text-slate-600">
                                 {detalleInsumos.map((item) => (
                                   <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-2 py-1.5">
                                     <span>{item.nombre_insumo}</span>
                                     <span className="font-medium text-slate-700">
-                                      {Number(item.cantidad || 0)} × {formatCOP(item.valor_unitario || 0)}
+                                      {Number(item.cantidad || 0)} × {formatearMoneda(item.valor_unitario || 0)}
                                     </span>
                                   </div>
                                 ))}
@@ -408,15 +402,15 @@ export default function Dashboard() {
             <div className="mt-5 space-y-4">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-xs text-slate-500">Costo fijo unitario</p>
-                <p className="mt-1 text-xl font-bold text-slate-900">{formatCOP(cfijoUnitActual)}</p>
+                <p className="mt-1 text-xl font-bold text-slate-900">{formatearMoneda(cfijoUnitActual)}</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-xs text-slate-500">Costo minuto médico</p>
-                <p className="mt-1 text-xl font-bold text-slate-900">{formatCOP(costosMinuto.medico)}</p>
+                <p className="mt-1 text-xl font-bold text-slate-900">{formatearMoneda(costosMinuto.medico)}</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-xs text-slate-500">Costo minuto asistencial</p>
-                <p className="mt-1 text-xl font-bold text-slate-900">{formatCOP(costosMinuto.asistencial)}</p>
+                <p className="mt-1 text-xl font-bold text-slate-900">{formatearMoneda(costosMinuto.asistencial)}</p>
               </div>
             </div>
           </div>

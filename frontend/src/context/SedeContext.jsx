@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 const SedeContext = createContext(null);
 
@@ -11,6 +11,16 @@ export function SedeProvider({ children }) {
       return 'ibague';
     }
   });
+
+  useEffect(() => {
+    if (!sedes.length || !selectedSede) return;
+    if (sedes.some((sede) => String(sede.id) === String(selectedSede))) return;
+
+    const sedeValida = sedes.find((sede) => String(sede.id).toLowerCase() === 'ibague') || sedes[0];
+    if (sedeValida) {
+      setSelectedSede(sedeValida.id);
+    }
+  }, [sedes, selectedSede]);
 
   const value = useMemo(
     () => ({ sedes, setSedes, selectedSede, setSelectedSede }),

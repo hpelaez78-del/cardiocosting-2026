@@ -133,7 +133,7 @@ INSERT INTO sedes (id, nombre, arriendo_mensual, servicios_publicos, nomina_admi
 ('ibague', 'Ibagué (Principal)', 12800000, 4200000, 26483678, 4905436, 2500),
 ('espinal', 'Espinal', 2500000, 850000, 14300675, 2500000, 600),
 ('honda', 'Honda', 1800000, 600000, 13004419, 1500000, 400),
-('chaparral', 'Chaparral', 1500000, 500000, 3630623, 1000000, 258)
+('girardot', 'Girardot', 1500000, 500000, 3630623, 1000000, 258)
 ON CONFLICT (id) DO NOTHING;
 
 -- Carga de Personal y Provisiones de Ley

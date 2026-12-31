@@ -124,6 +124,10 @@ export default function Sedes() {
   };
 
   const sedeCostos = sedes.find((sede) => sede.id === sedeCostosId) || sedes[0] || null;
+  const totalNominaAdminPersonal = sedes.reduce(
+    (suma, sede) => suma + (Number(sede.nomina_admin_personal) || 0),
+    0
+  );
 
   const updateCostoField = (sedeId, costoId, field, value) => {
     setSedes((current) =>
@@ -344,8 +348,9 @@ export default function Sedes() {
               <th className="p-3">Sede</th>
               <th className="p-3">Arriendo</th>
               <th className="p-3">Servicios</th>
-              <th className="p-3">Admin base</th>
+              <th className="p-3">Nómina admin base</th>
               <th className="p-3">Mantenimiento</th>
+              <th className="p-3">Total fijos</th>
               <th className="p-3">Volumen total</th>
               <th className="p-3">Acción</th>
             </tr>
@@ -380,6 +385,14 @@ export default function Sedes() {
                   )}
                 </td>
                 <td className="p-3"><MonedaInput aria-label={`Mantenimiento de ${sede.nombre}`} title="Mantenimiento, reparaciones y otros costos fijos." disabled={!esAdministrador} value={sede.mtto ?? 0} onChange={(valor) => updateField(sede.id, 'mtto', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3" title="Suma de arriendo, servicios, nómina administrativa, mantenimiento, costos adicionales y nómina administrativa de Personal.">
+                  <div className="font-semibold text-slate-900">{formatearMoneda(sede.total_costos_fijos)}</div>
+                  {Number(sede.otros_costos_fijos) > 0 && (
+                    <div className="text-[10px] uppercase tracking-[0.08em] text-slate-400">
+                      Adicionales: {formatearMoneda(sede.otros_costos_fijos)}
+                    </div>
+                  )}
+                </td>
                 <td className="p-3 text-slate-700">{Number(sede.volumen || 0).toLocaleString('es-CO')}</td>
                 <td className="p-3">
                   {esAdministrador ? (
@@ -394,6 +407,21 @@ export default function Sedes() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="mt-2 space-y-1 text-xs leading-5 text-slate-500">
+        <p>
+          <strong>Total fijos</strong> = arriendo + servicios + nómina administrativa base + mantenimiento + costos adicionales + nómina administrativa de Personal.
+        </p>
+        {totalNominaAdminPersonal === 0 ? (
+          <p>
+            No hay roles clasificados como <strong>Administrativos</strong>; por eso la nómina administrativa solo muestra el valor base. Para sumar personal administrativo, clasifícalo en <Link to="/personal" className="font-semibold text-sky-700 underline">Personal</Link> y asígnale una sede.
+          </p>
+        ) : (
+          <p>
+            La nómina administrativa del personal clasificado como Administrativo ya está sumada en Total fijos.
+          </p>
+        )}
       </div>
 
       {sedes.length > 0 && sedeCostos && (

@@ -21,6 +21,7 @@ const {
 const {
   createPersonal,
   getPersonal,
+  getDistribucionPersonalSede,
   updatePersonal,
 } = require('../controllers/personalController');
 const { evaluarSede } = require('../controllers/evaluadorController');
@@ -129,6 +130,11 @@ router.put(
 
 // Nómina y roles.
 router.get('/personal', verificarPermiso('personal.ver'), getPersonal);
+router.get(
+  '/personal/:id/distribucion-sede',
+  verificarPermiso('personal.ver'),
+  getDistribucionPersonalSede
+);
 router.post('/personal', verificarPermiso('personal.editar'), createPersonal);
 router.put('/personal/:id', verificarPermiso('personal.editar'), updatePersonal);
 

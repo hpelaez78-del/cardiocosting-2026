@@ -175,7 +175,7 @@ En **Personal**, cada rol se clasifica con una categoría configurable:
 
 - **Directos (método por minutos):** se costean con sueldo, provisiones y las horas mensuales globales (182 por defecto); se asignan a exámenes por minutos.
 - **Honorarios (método fijo por examen):** tienen un costo fijo por examen que se configura en **Exámenes → Honorarios fijos**.
-- **Administrativos (método nómina distribuida por volumen):** su sueldo con provisiones forma un pool global que se reparte entre todas las sedes según su volumen; no requieren sede y no se asignan por minutos a exámenes. El método **Nómina de sede** queda como compatibilidad para categorías personalizadas que sí se asignan a una sola sede.
+- **Administrativos (método nómina distribuida por volumen):** su sueldo con provisiones forma un pool global que se reparte entre todas las sedes según su volumen; no requieren sede y no se asignan por minutos a exámenes. El método **Nómina de sede** queda como compatibilidad para categorías personalizadas que sí se asignan a una sola sede. En la tabla de Personal, el botón **Ver por sede** muestra la distribución de cada cargo por sede, en porcentaje y valor; para directos y honorarios el valor se calcula con sus minutos u honorarios y el volumen de cada sede.
 
 En **Exámenes**, los roles se asocian con los selectores **Agregar rol directo** (luego se escriben los minutos) y **Agregar honorario** (luego se escribe el costo fijo en COP). Los roles base `medico` y `asistencial` se configuran en sus campos de minutos.
 
@@ -234,6 +234,7 @@ Todos bajo `/api/v1`. Salvo `POST /auth/login`, requieren `Authorization: Bearer
 - `POST /auth/login`, `GET /auth/me`, `POST /auth/password`
 - `GET /sedes`, `POST /sedes`, `PUT /sedes/:id`
 - `GET /sedes/:id/nomina-administrativa` (detalle de cargos administrativos, porcentajes y valores cargados a la sede)
+- `GET /personal/:id/distribucion-sede` (distribución del costo de un cargo por sede, en porcentaje y valor)
 - `GET /sedes/:id/costos-adicionales`, `POST /sedes/:id/costos-adicionales`, `PUT /sedes/:id/costos-adicionales/:costoId`, `DELETE /sedes/:id/costos-adicionales/:costoId`
 - `GET /volumenes/sede/:sedeId`, `PUT /volumenes/sede/:sedeId`
 - `GET /personal`, `POST /personal`, `PUT /personal/:id`

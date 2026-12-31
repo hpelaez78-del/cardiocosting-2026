@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
 import MonedaInput from '../components/MonedaInput';
+import DetalleCargoSedesModal from '../components/personal/DetalleCargoSedesModal';
 import { useAuth } from '../context/AuthContext';
 import { formatearMoneda } from '../utils/formato';
 
@@ -43,6 +44,10 @@ export default function Personal() {
   const [savingId, setSavingId] = useState(null);
   const [newRol, setNewRol] = useState(nuevoRolVacio);
   const [creating, setCreating] = useState(false);
+  const [rolSedes, setRolSedes] = useState(null);
+  const [detalleSedes, setDetalleSedes] = useState(null);
+  const [cargandoSedes, setCargandoSedes] = useState(false);
+  const [errorSedes, setErrorSedes] = useState('');
   const { tienePermiso } = useAuth();
   const esAdministrador = tienePermiso('personal.editar');
 
@@ -159,6 +164,33 @@ export default function Personal() {
     });
   };
 
+  const abrirDetalleSedes = async (rol) => {
+    setRolSedes(rol);
+    setDetalleSedes(null);
+    setErrorSedes('');
+    setCargandoSedes(true);
+
+    try {
+      const res = await api.get(
+        `/personal/${encodeURIComponent(rol.id)}/distribucion-sede`
+      );
+      setDetalleSedes(res.data);
+    } catch (err) {
+      setErrorSedes(
+        err?.response?.data?.error || 'No se pudo cargar la distribución por sede.'
+      );
+    } finally {
+      setCargandoSedes(false);
+    }
+  };
+
+  const cerrarDetalleSedes = () => {
+    setRolSedes(null);
+    setDetalleSedes(null);
+    setErrorSedes('');
+    setCargandoSedes(false);
+  };
+
   const cambiarCategoriaRol = (id, categoriaId) => {
     const nuevoMetodo = categoriaDe(categoriaId)?.metodo_costo || 'minutos';
     setPersonal((current) =>
@@ -200,6 +232,7 @@ export default function Personal() {
           <li><strong>Nómina de sede:</strong> método de compatibilidad para categorías anteriores; suma la nómina del rol a una sola sede.</li>
           <li><strong>Horas mensuales globales:</strong> se configuran en Configuración → Parámetros de costos. Inicialmente 182 horas, equivalentes a 42 horas semanales.</li>
           <li><strong>Nómina administrativa:</strong> se calcula con los salarios del personal Administrativo. La nómina admin base manual fue reemplazada y se dejó en $0 para evitar duplicidad.</li>
+          <li><strong>Ver por sede:</strong> cada cargo tiene un botón que muestra cuánto representa en cada sede, en porcentaje y valor. En los cargos administrativos es la nómina distribuida por volumen; en directos y honorarios es el costo generado por sus minutos u honorarios y el volumen de cada sede.</li>
         </ul>
         <p>
           <strong>Para incluir más personal:</strong> crea el rol con el formulario superior y elige la categoría. Si es directo, completa sueldo y provisiones y luego asígnale minutos en Exámenes. Si es de honorarios, define su costo fijo por examen. Si es administrativo distribuido, no requiere sede; si usas el método Nómina de sede, selecciona la sede correspondiente.
@@ -382,7 +415,15 @@ export default function Personal() {
 
                   {esHonorario ? (
                     <td colSpan={3} className="p-3 text-xs text-slate-500">
-                      Costo fijo por examen. Se configura en <strong>Exámenes → Honorarios fijos</strong>.
+                      <div>Costo fijo por examen. Se configura en <strong>Exámenes → Honorarios fijos</strong>.</div>
+                      <button
+                        type="button"
+                        onClick={() => abrirDetalleSedes(rol)}
+                        title="Ver cuánto representa este cargo en cada sede."
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-900"
+                      >
+                        Ver por sede
+                      </button>
                     </td>
                   ) : (
                     <>
@@ -427,6 +468,14 @@ export default function Personal() {
                             <div className="text-[10px] text-slate-400">{formatearMoneda(rol.costo_mensual)} / mes con provisiones</div>
                           </>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => abrirDetalleSedes(rol)}
+                          title="Ver cuánto representa este cargo en cada sede."
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-900"
+                        >
+                          Ver por sede
+                        </button>
                       </td>
                     </>
                   )}
@@ -446,6 +495,14 @@ export default function Personal() {
           </tbody>
         </table>
       </div>
+
+      <DetalleCargoSedesModal
+        rol={rolSedes}
+        detalle={detalleSedes}
+        loading={cargandoSedes}
+        error={errorSedes}
+        onClose={cerrarDetalleSedes}
+      />
     </div>
   );
 }

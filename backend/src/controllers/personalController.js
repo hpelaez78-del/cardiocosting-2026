@@ -7,6 +7,7 @@ const {
   obtenerHorasMesDirectos,
   obtenerCategoriaPersonal,
 } = require('../services/catalogosService');
+const { obtenerDistribucionPersonalPorSede } = require('../services/personalDistribucionService');
 
 const SELECT_ROL = `
   p.id,
@@ -191,6 +192,22 @@ const getPersonal = async (req, res) => {
   }
 };
 
+const getDistribucionPersonalSede = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const distribucion = await obtenerDistribucionPersonalPorSede(pool, id);
+
+    if (!distribucion) {
+      return res.status(404).json({ error: 'Rol no encontrado' });
+    }
+
+    return res.json(distribucion);
+  } catch (error) {
+    return responderError(res, error, 'getDistribucionPersonalSede');
+  }
+};
+
 const updatePersonal = async (req, res) => {
   const { id } = req.params;
   const body = req.body || {};
@@ -293,5 +310,6 @@ const updatePersonal = async (req, res) => {
 module.exports = {
   createPersonal,
   getPersonal,
+  getDistribucionPersonalSede,
   updatePersonal,
 };

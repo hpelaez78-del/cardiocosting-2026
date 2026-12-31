@@ -58,12 +58,16 @@ export default function DetalleCargoSedesModal({ rol, detalle, loading, error, o
           <>
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-400">Salario mensual</p>
-                <p className="mt-1 text-lg font-bold text-slate-900">{formatearMoneda(datos.rol.salarioMensual)}</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-400">
+                  {esHonorario ? 'Salario mensual (no usado)' : 'Salario mensual'}
+                </p>
+                <p className="mt-1 text-lg font-bold text-slate-900">
+                  {esHonorario ? '—' : formatearMoneda(datos.rol.salarioMensual)}
+                </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-400">
-                  {esCostoExamen ? 'Total por exámenes' : 'Total distribuido'}
+                  {esHonorario ? 'Honorarios por exámenes' : esCostoExamen ? 'Total por exámenes' : 'Total distribuido'}
                 </p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{formatearMoneda(datos.total)}</p>
               </div>

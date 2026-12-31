@@ -9,7 +9,6 @@ export default function EditarSedeModal({
   onClose,
   saving,
   error,
-  idVisible,
 }) {
   if (!sede || !form) return null;
 
@@ -31,7 +30,7 @@ export default function EditarSedeModal({
             <h2 id="editar-sede-titulo" className="mt-1 text-xl font-bold text-slate-900">
               Editar sede · {sede.nombre}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">ID: {idVisible || sede.id}</p>
+            <p className="mt-1 text-xs text-slate-500">ID: {sede.id}</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
             Cerrar

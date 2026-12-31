@@ -16,15 +16,7 @@ export function SedeProvider({ children }) {
     if (!sedes.length || !selectedSede) return;
     if (sedes.some((sede) => String(sede.id) === String(selectedSede))) return;
 
-    // Girardot se creó históricamente con id "chaparral"; al normalizarlo
-    // conservamos la sede seleccionada por el usuario.
-    const equivalencia = String(selectedSede).toLowerCase() === 'chaparral'
-      ? 'girardot'
-      : null;
-    const sedeValida =
-      (equivalencia && sedes.find((sede) => String(sede.id).toLowerCase() === equivalencia))
-      || sedes.find((sede) => String(sede.id).toLowerCase() === 'ibague')
-      || sedes[0];
+    const sedeValida = sedes[0];
 
     if (sedeValida) {
       setSelectedSede(sedeValida.id);

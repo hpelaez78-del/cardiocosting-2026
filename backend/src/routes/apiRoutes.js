@@ -23,6 +23,7 @@ const {
   getPersonal,
   getDistribucionPersonalSede,
   updatePersonal,
+  deletePersonal,
 } = require('../controllers/personalController');
 const { evaluarSede } = require('../controllers/evaluadorController');
 const { simularEscenario } = require('../controllers/simuladorController');
@@ -143,6 +144,7 @@ router.get(
 );
 router.post('/personal', verificarPermiso('personal.editar'), createPersonal);
 router.put('/personal/:id', verificarPermiso('personal.editar'), updatePersonal);
+router.delete('/personal/:id', verificarPermiso('personal.editar'), deletePersonal);
 
 // Evaluador y simulador.
 router.get(

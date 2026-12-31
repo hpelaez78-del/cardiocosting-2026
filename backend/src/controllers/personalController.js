@@ -312,9 +312,66 @@ const updatePersonal = async (req, res) => {
   }
 };
 
+const deletePersonal = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      const rolRes = await client.query(
+        'SELECT id, cargo FROM personal_cargos WHERE id = $1;',
+        [id]
+      );
+
+      if (rolRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Rol no encontrado' });
+      }
+
+      const asignacionesRes = await client.query(
+        'SELECT COUNT(*)::int AS n FROM examen_roles_minutos WHERE rol_id = $1;',
+        [id]
+      );
+      const honorariosRes = await client.query(
+        'SELECT COUNT(*)::int AS n FROM examen_honorarios WHERE rol_id = $1;',
+        [id]
+      );
+
+      // Las relaciones con exámenes se eliminan explícitamente para poder
+      // informar cuántas asignaciones se retiraron.
+      await client.query('DELETE FROM examen_roles_minutos WHERE rol_id = $1;', [id]);
+      await client.query('DELETE FROM examen_honorarios WHERE rol_id = $1;', [id]);
+      await client.query('DELETE FROM personal_cargos WHERE id = $1;', [id]);
+
+      await client.query('COMMIT');
+
+      return res.json({
+        message: 'Rol eliminado correctamente',
+        data: {
+          id: rolRes.rows[0].id,
+          cargo: rolRes.rows[0].cargo,
+          asignacionesMinutosEliminadas: asignacionesRes.rows[0].n,
+          honorariosEliminados: honorariosRes.rows[0].n,
+        },
+      });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    return responderError(res, error, 'deletePersonal');
+  }
+};
+
 module.exports = {
   createPersonal,
   getPersonal,
   getDistribucionPersonalSede,
   updatePersonal,
+  deletePersonal,
 };

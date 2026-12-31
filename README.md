@@ -179,6 +179,8 @@ En **Personal**, cada rol se clasifica con una categoría configurable:
 
 En **Exámenes**, los roles se asocian con los selectores **Agregar rol directo** (luego se escriben los minutos) y **Agregar honorario** (luego se escribe el costo fijo en COP). Todos los cargos, incluidos `medico` y `asistencial`, se seleccionan desde Personal; ya no existen campos base separados. El costo por minuto de los roles directos se toma de Personal.
 
+En **Personal**, cada cargo tiene el botón **Eliminar**. Al eliminarlo se borran también sus minutos y honorarios asignados en Exámenes, y los costos se recalculan. La acción pide confirmación y no se puede deshacer.
+
 Los insumos, la depreciación, las tarifas y el volumen global que muestra **Exámenes** son de solo lectura: se alimentan de **Insumos**, **Equipos**, **Convenios** y **Volúmenes**, respectivamente. En **Equipos** se registra costo de adquisición, valor residual, vida útil y porcentaje de uso por examen; la depreciación mensual se calcula como `(costo_adquisicion - valor_residual) / vida_util_meses` y se reparte entre exámenes.
 
 Los valores monetarios y las existencias se muestran con formato colombiano: punto para miles y coma para decimales. En los campos de dinero se puede escribir el número sin formato y al salir del campo se presenta con separadores.
@@ -240,7 +242,7 @@ Todos bajo `/api/v1`. Salvo `POST /auth/login`, requieren `Authorization: Bearer
 - `GET /personal/:id/distribucion-sede` (distribución del costo de un cargo por sede, en porcentaje y valor)
 - `GET /sedes/:id/costos-adicionales`, `POST /sedes/:id/costos-adicionales`, `PUT /sedes/:id/costos-adicionales/:costoId`, `DELETE /sedes/:id/costos-adicionales/:costoId`
 - `GET /volumenes/sede/:sedeId`, `PUT /volumenes/sede/:sedeId`
-- `GET /personal`, `POST /personal`, `PUT /personal/:id`
+- `GET /personal`, `POST /personal`, `PUT /personal/:id`, `DELETE /personal/:id`
 - `GET /examenes`, `POST /examenes`, `PUT /examenes/:id`, `DELETE /examenes/:id`, `GET /examenes/:id/roles`, `PUT /examenes/:id/roles`
 - `GET /insumos`, `GET /insumos/:examenId`, `POST /insumos`, `PUT /insumos/:id`, `DELETE /insumos/:id`
 - `GET /equipos`, `POST /equipos`, `PUT /equipos/:id`, `DELETE /equipos/:id` (equipos, depreciaciones y asignación porcentual a exámenes)

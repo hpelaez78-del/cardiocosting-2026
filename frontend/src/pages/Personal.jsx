@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
 import MonedaInput from '../components/MonedaInput';
@@ -44,6 +45,7 @@ export default function Personal() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [savingId, setSavingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [newRol, setNewRol] = useState(nuevoRolVacio);
   const [creating, setCreating] = useState(false);
   const [rolSedes, setRolSedes] = useState(null);
@@ -151,6 +153,30 @@ export default function Personal() {
     }
   };
 
+  const handleDelete = async (rol) => {
+    const nombre = rol.cargo || rol.nombre || rol.id;
+    const confirmar = window.confirm(
+      `¿Eliminar el cargo "${nombre}"?\n\nSe eliminarán sus minutos y honorarios asignados en Exámenes. Esta acción no se puede deshacer y los costos se recalcularán.`
+    );
+
+    if (!confirmar) return;
+
+    setDeletingId(rol.id);
+    setError('');
+
+    try {
+      await api.delete(`/personal/${encodeURIComponent(rol.id)}`);
+      if (String(rolSedes?.id) === String(rol.id)) {
+        cerrarDetalleSedes();
+      }
+      await fetchDatos();
+    } catch (err) {
+      setError(err?.response?.data?.error || 'No se pudo eliminar el cargo.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const updateField = (id, field, value) => {
     setPersonal((current) =>
       current.map((item) => (item.id === id ? { ...item, [field]: value } : item))
@@ -244,6 +270,7 @@ export default function Personal() {
           <li><strong>Horas mensuales globales:</strong> se configuran en Configuración → Parámetros de costos. Valor actual: {horasDirectos} horas/mes.</li>
           <li><strong>Nómina administrativa:</strong> se calcula con los salarios del personal Administrativo. La nómina admin base manual fue reemplazada y se dejó en $0 para evitar duplicidad.</li>
           <li><strong>Ver por sede:</strong> cada cargo tiene un botón que muestra cuánto representa en cada sede, en porcentaje y valor. En los cargos administrativos es la nómina distribuida por volumen; en directos y honorarios es el costo generado por sus minutos u honorarios y el volumen de cada sede.</li>
+          <li><strong>Eliminar:</strong> borra el cargo y sus asignaciones de minutos y honorarios en exámenes. Los costos y la nómina se recalculan; la acción no se puede deshacer.</li>
         </ul>
         <p>
           <strong>Para incluir más personal:</strong> crea el rol con el formulario superior y elige la categoría. Si es directo, completa sueldo y provisiones y luego asígnale minutos en Exámenes. Si es de honorarios, define su costo fijo por examen. Si es administrativo distribuido, no requiere sede; si usas el método Nómina de sede, selecciona la sede correspondiente.
@@ -493,9 +520,22 @@ export default function Personal() {
 
                   <td className="p-3">
                     {esAdministrador ? (
-                      <button onClick={() => handleSave(rol)} disabled={savingId === rol.id} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-50">
-                        {savingId === rol.id ? 'Guardando...' : 'Guardar'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button onClick={() => handleSave(rol)} disabled={savingId === rol.id || deletingId === rol.id} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-50">
+                          {savingId === rol.id ? 'Guardando...' : 'Guardar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(rol)}
+                          disabled={savingId === rol.id || deletingId === rol.id}
+                          title="Eliminar este cargo y sus asignaciones en exámenes."
+                          aria-label={`Eliminar ${rol.cargo || rol.id}`}
+                          className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {deletingId === rol.id ? 'Eliminando...' : 'Eliminar'}
+                        </button>
+                      </div>
                     ) : (
                       <span className="text-xs text-slate-500">Solo lectura</span>
                     )}

@@ -135,6 +135,19 @@ export default function Sedes() {
     0
   );
 
+  const nombreRubro = (rubroId, porDefecto) =>
+    rubrosCostos.find((rubro) => rubro.id === rubroId)?.nombre || porDefecto;
+
+  const sumarAdicionalesPorRubro = (costos = []) =>
+    costos.reduce((mapa, costo) => {
+      const rubroId = costo.rubro_id;
+      if (!rubroId) return mapa;
+      return {
+        ...mapa,
+        [rubroId]: (mapa[rubroId] || 0) + (Number(costo.valor_mensual) || 0),
+      };
+    }, {});
+
   const updateCostoField = (sedeId, costoId, field, value) => {
     setSedes((current) =>
       current.map((sede) =>
@@ -287,8 +300,8 @@ export default function Sedes() {
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>ID:</strong> identifica la sede en todo el sistema; no se puede cambiar después de crearla.</li>
           <li><strong>Nombre:</strong> es el nombre visible en selectores, reportes y simulaciones.</li>
-          <li><strong>Arriendo:</strong> valor mensual del alquiler de la sede.</li>
-          <li><strong>Servicios:</strong> servicios públicos y otros gastos recurrentes de operación.</li>
+          <li><strong>Arrendamiento:</strong> valor mensual del alquiler de la sede.</li>
+          <li><strong>Servicios públicos:</strong> servicios públicos y otros gastos recurrentes de operación.</li>
           <li><strong>Nómina administrativa base:</strong> costo mensual de administración capturado manualmente. La nómina del personal con categoría <strong>Administrativos</strong> en Personal se suma a este valor.</li>
           <li><strong>Mantenimiento:</strong> mantenimiento, reparaciones y otros costos fijos.</li>
           <li><strong>Volumen inicial:</strong> volumen mensual esperado al crear la sede; después se ajusta por examen en Volúmenes.</li>
@@ -336,9 +349,9 @@ export default function Sedes() {
         <form onSubmit={handleCreate} className="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4 xl:grid-cols-8">
           <input value={newSede.id} onChange={(event) => setNewSede({ ...newSede, id: event.target.value })} placeholder="ID" aria-label="ID de la sede" title="Identificador único de la sede; no se cambia después de crearla." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
           <input value={newSede.nombre} onChange={(event) => setNewSede({ ...newSede, nombre: event.target.value })} placeholder="Nombre sede" aria-label="Nombre de la sede" title="Nombre visible de la sede en toda la aplicación." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 md:col-span-2 xl:col-span-1" required />
-          <MonedaInput value={newSede.arriendo} onChange={(valor) => setNewSede({ ...newSede, arriendo: valor })} placeholder="Arriendo" aria-label="Arriendo mensual" title="Alquiler mensual de la sede." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <MonedaInput value={newSede.servicios} onChange={(valor) => setNewSede({ ...newSede, servicios: valor })} placeholder="Servicios" aria-label="Servicios públicos" title="Servicios públicos y gastos recurrentes de operación." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <MonedaInput value={newSede.admin} onChange={(valor) => setNewSede({ ...newSede, admin: valor })} placeholder="Admin base" aria-label="Nómina administrativa base" title="Costo mensual de la nómina administrativa base de la sede." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <MonedaInput value={newSede.arriendo} onChange={(valor) => setNewSede({ ...newSede, arriendo: valor })} placeholder="Arrendamiento" aria-label="Arrendamiento mensual" title="Alquiler mensual de la sede." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <MonedaInput value={newSede.servicios} onChange={(valor) => setNewSede({ ...newSede, servicios: valor })} placeholder="Servicios públicos" aria-label="Servicios públicos" title="Servicios públicos y gastos recurrentes de operación." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+          <MonedaInput value={newSede.admin} onChange={(valor) => setNewSede({ ...newSede, admin: valor })} placeholder="Nómina admin base" aria-label="Nómina administrativa base" title="Costo mensual de la nómina administrativa base de la sede." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <MonedaInput value={newSede.mtto} onChange={(valor) => setNewSede({ ...newSede, mtto: valor })} placeholder="Mantenimiento" aria-label="Mantenimiento y otros" title="Mantenimiento, reparaciones y otros costos fijos." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <input type="number" min="1" step="1" value={newSede.volumen} onChange={(event) => setNewSede({ ...newSede, volumen: event.target.value })} placeholder="Volumen" aria-label="Volumen mensual esperado" title="Volumen mensual esperado; luego se ajusta por examen en Volúmenes." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <button type="submit" disabled={creating} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-60">
@@ -352,17 +365,20 @@ export default function Sedes() {
           <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
             <tr>
               <th className="p-3">Sede</th>
-              <th className="p-3">Arriendo</th>
-              <th className="p-3">Servicios</th>
-              <th className="p-3">Nómina admin base</th>
-              <th className="p-3">Mantenimiento</th>
+              <th className="p-3">{nombreRubro('arrendamiento', 'Arrendamiento')}</th>
+              <th className="p-3">{nombreRubro('servicios_publicos', 'Servicios públicos')}</th>
+              <th className="p-3">{nombreRubro('nomina_administrativa', 'Nómina administrativa')}</th>
+              <th className="p-3">{nombreRubro('mantenimiento', 'Mantenimiento')}</th>
               <th className="p-3">Total fijos</th>
               <th className="p-3">Volumen total</th>
               <th className="p-3">Acción</th>
             </tr>
           </thead>
           <tbody>
-            {sedes.map((sede) => (
+            {sedes.map((sede) => {
+              const adicionalesRubro = sumarAdicionalesPorRubro(sede.costos_adicionales);
+
+              return (
               <tr key={sede.id} className="border-t border-slate-200">
                 <td className="p-3 align-top">
                   {esAdministrador ? (
@@ -380,17 +396,43 @@ export default function Sedes() {
                     ID: {IDS_SEDE_VISIBLES[String(sede.id || '').toLowerCase()] || sede.id}
                   </div>
                 </td>
-                <td className="p-3"><MonedaInput aria-label={`Arriendo de ${sede.nombre}`} title="Alquiler mensual de la sede." disabled={!esAdministrador} value={sede.arriendo ?? 0} onChange={(valor) => updateField(sede.id, 'arriendo', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
-                <td className="p-3"><MonedaInput aria-label={`Servicios de ${sede.nombre}`} title="Servicios públicos y gastos recurrentes de operación." disabled={!esAdministrador} value={sede.servicios ?? 0} onChange={(valor) => updateField(sede.id, 'servicios', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
                 <td className="p-3">
-                  <MonedaInput aria-label={`Admin base de ${sede.nombre}`} title="Nómina administrativa base. La nómina administrativa de Personal se suma automáticamente." disabled={!esAdministrador} value={sede.admin ?? 0} onChange={(valor) => updateField(sede.id, 'admin', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
+                  <MonedaInput aria-label={`${nombreRubro('arrendamiento', 'Arrendamiento')} de ${sede.nombre}`} title="Alquiler mensual base de la sede." disabled={!esAdministrador} value={sede.arriendo ?? 0} onChange={(valor) => updateField(sede.id, 'arriendo', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
+                  {Number(adicionalesRubro.arrendamiento) > 0 && (
+                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
+                      Adicionales: {formatearMoneda(adicionalesRubro.arrendamiento)}
+                    </p>
+                  )}
+                </td>
+                <td className="p-3">
+                  <MonedaInput aria-label={`${nombreRubro('servicios_publicos', 'Servicios públicos')} de ${sede.nombre}`} title="Servicios públicos base de la sede." disabled={!esAdministrador} value={sede.servicios ?? 0} onChange={(valor) => updateField(sede.id, 'servicios', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
+                  {Number(adicionalesRubro.servicios_publicos) > 0 && (
+                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
+                      Adicionales: {formatearMoneda(adicionalesRubro.servicios_publicos)}
+                    </p>
+                  )}
+                </td>
+                <td className="p-3">
+                  <MonedaInput aria-label={`${nombreRubro('nomina_administrativa', 'Nómina administrativa')} base de ${sede.nombre}`} title="Nómina administrativa base. La nómina administrativa de Personal y los adicionales del mismo rubro se muestran debajo." disabled={!esAdministrador} value={sede.admin ?? 0} onChange={(valor) => updateField(sede.id, 'admin', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
                   {Number(sede.nomina_admin_personal) > 0 && (
                     <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
                       Personal: {formatearMoneda(sede.nomina_admin_personal)}
                     </p>
                   )}
+                  {Number(adicionalesRubro.nomina_administrativa) > 0 && (
+                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
+                      Adicionales: {formatearMoneda(adicionalesRubro.nomina_administrativa)}
+                    </p>
+                  )}
                 </td>
-                <td className="p-3"><MonedaInput aria-label={`Mantenimiento de ${sede.nombre}`} title="Mantenimiento, reparaciones y otros costos fijos." disabled={!esAdministrador} value={sede.mtto ?? 0} onChange={(valor) => updateField(sede.id, 'mtto', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>
+                <td className="p-3">
+                  <MonedaInput aria-label={`${nombreRubro('mantenimiento', 'Mantenimiento')} de ${sede.nombre}`} title="Mantenimiento, reparaciones y otros costos fijos." disabled={!esAdministrador} value={sede.mtto ?? 0} onChange={(valor) => updateField(sede.id, 'mtto', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
+                  {Number(adicionalesRubro.mantenimiento) > 0 && (
+                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
+                      Adicionales: {formatearMoneda(adicionalesRubro.mantenimiento)}
+                    </p>
+                  )}
+                </td>
                 <td className="p-3" title="Suma de arriendo, servicios, nómina administrativa, mantenimiento, costos adicionales y nómina administrativa de Personal.">
                   <div className="font-semibold text-slate-900">{formatearMoneda(sede.total_costos_fijos)}</div>
                   {Number(sede.otros_costos_fijos) > 0 && (
@@ -410,14 +452,15 @@ export default function Sedes() {
                   )}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       <div className="mt-2 space-y-1 text-xs leading-5 text-slate-500">
         <p>
-          <strong>Total fijos</strong> = arriendo + servicios + nómina administrativa base + mantenimiento + costos adicionales + nómina administrativa de Personal.
+          <strong>Total fijos</strong> = {nombreRubro('arrendamiento', 'Arrendamiento')} + {nombreRubro('servicios_publicos', 'Servicios públicos')} + {nombreRubro('nomina_administrativa', 'Nómina administrativa')} base + {nombreRubro('mantenimiento', 'Mantenimiento')} + costos adicionales + nómina administrativa de Personal.
         </p>
         {totalNominaAdminPersonal === 0 ? (
           <p>

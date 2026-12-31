@@ -64,7 +64,7 @@ const navGroups = [
 const routeTitles = {
   '/': { title: 'Dashboard', subtitle: 'Rentabilidad y costos por sede' },
   '/evaluador': { title: 'Evaluador', subtitle: 'Análisis financiero por examen', step: 7 },
-  '/sedes': { title: 'Sedes', subtitle: 'Costos fijos y estructura operativa', step: 1 },
+  '/sedes': { title: 'Sedes', subtitle: 'Sedes y costos fijos', step: 1 },
   '/examenes': { title: 'Exámenes', subtitle: 'Catálogo y parámetros de costo', step: 3 },
   '/personal': { title: 'Personal', subtitle: 'Personal, categorías, honorarios y tiempo de atención', step: 2 },
   '/convenios': { title: 'Convenios', subtitle: 'Tarifas por EPS / convenio', step: 5 },

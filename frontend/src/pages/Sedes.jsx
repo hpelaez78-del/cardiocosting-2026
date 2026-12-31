@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AyudaPantalla from '../components/AyudaPantalla';
 import MonedaInput from '../components/MonedaInput';
+import DetalleAdicionalesSede from '../components/sedes/DetalleAdicionalesSede';
+import EditarSedeModal from '../components/sedes/EditarSedeModal';
 import api from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { useSedeContext } from '../context/SedeContext';
 import { formatearMoneda } from '../utils/formato';
+
+const RUBROS_PRINCIPALES = [
+  'arrendamiento',
+  'servicios_publicos',
+  'nomina_administrativa',
+  'mantenimiento',
+];
 
 const nuevaSedeVacia = () => ({
   id: '',
@@ -26,8 +35,12 @@ const IDS_SEDE_VISIBLES = {
 export default function Sedes() {
   const [sedes, setSedes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [savingId, setSavingId] = useState(null);
   const [error, setError] = useState('');
+  const [sedeEditando, setSedeEditando] = useState(null);
+  const [formEdicion, setFormEdicion] = useState(null);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [edicionError, setEdicionError] = useState('');
+  const [detalleSedeId, setDetalleSedeId] = useState(null);
   const [newSede, setNewSede] = useState(nuevaSedeVacia);
   const [creating, setCreating] = useState(false);
   const [sedeCostosId, setSedeCostosId] = useState('');
@@ -98,35 +111,59 @@ export default function Sedes() {
     }
   };
 
-  const handleSave = async (sede) => {
-    setSavingId(sede.id);
-    setError('');
+  const abrirEdicion = (sede) => {
+    if (!esAdministrador) return;
+
+    setSedeEditando(sede);
+    setFormEdicion({
+      nombre: sede.nombre || '',
+      arriendo: Number(sede.arriendo) || 0,
+      servicios: Number(sede.servicios) || 0,
+      admin: Number(sede.admin) || 0,
+      mtto: Number(sede.mtto) || 0,
+    });
+    setEdicionError('');
+  };
+
+  const cerrarEdicion = () => {
+    if (guardandoEdicion) return;
+    setSedeEditando(null);
+    setFormEdicion(null);
+    setEdicionError('');
+  };
+
+  const cambiarCampoEdicion = (campo, valor) => {
+    setFormEdicion((actual) => ({ ...(actual || {}), [campo]: valor }));
+  };
+
+  const handleGuardarEdicion = async (event) => {
+    event.preventDefault();
+    if (!sedeEditando || !formEdicion || !esAdministrador) return;
+
+    setGuardandoEdicion(true);
+    setEdicionError('');
 
     try {
-      if (!esAdministrador) {
-        return;
-      }
-
-      await api.put(`/sedes/${sede.id}`, {
-        nombre: sede.nombre,
-        arriendo: Number(sede.arriendo) || 0,
-        servicios: Number(sede.servicios) || 0,
-        admin: Number(sede.admin) || 0,
-        mtto: Number(sede.mtto) || 0,
+      await api.put(`/sedes/${encodeURIComponent(sedeEditando.id)}`, {
+        nombre: formEdicion.nombre,
+        arriendo: Number(formEdicion.arriendo) || 0,
+        servicios: Number(formEdicion.servicios) || 0,
+        admin: Number(formEdicion.admin) || 0,
+        mtto: Number(formEdicion.mtto) || 0,
       });
 
-      await fetchSedes();
+      await fetchSedes(false);
+      setSedeEditando(null);
+      setFormEdicion(null);
     } catch (err) {
-      setError(err?.response?.data?.error || 'No se pudo actualizar la sede.');
+      setEdicionError(err?.response?.data?.error || 'No se pudo actualizar la sede.');
     } finally {
-      setSavingId(null);
+      setGuardandoEdicion(false);
     }
   };
 
-  const updateField = (id, field, value) => {
-    setSedes((current) =>
-      current.map((sede) => (sede.id === id ? { ...sede, [field]: value } : sede))
-    );
+  const toggleDetalleSede = (sedeId) => {
+    setDetalleSedeId((actual) => (actual === sedeId ? null : sedeId));
   };
 
   const sedeCostos = sedes.find((sede) => sede.id === sedeCostosId) || sedes[0] || null;
@@ -147,6 +184,56 @@ export default function Sedes() {
         [rubroId]: (mapa[rubroId] || 0) + (Number(costo.valor_mensual) || 0),
       };
     }, {});
+
+  const calcularResumenSede = (sede) => {
+    const adicionales = sumarAdicionalesPorRubro(sede.costos_adicionales);
+    const personalAdmin = Number(sede.nomina_admin_personal) || 0;
+    const base = {
+      arrendamiento: Number(sede.arriendo) || 0,
+      servicios_publicos: Number(sede.servicios) || 0,
+      nomina_administrativa: Number(sede.admin) || 0,
+      mantenimiento: Number(sede.mtto) || 0,
+    };
+    const totales = {
+      arrendamiento: base.arrendamiento + (adicionales.arrendamiento || 0),
+      servicios_publicos: base.servicios_publicos + (adicionales.servicios_publicos || 0),
+      nomina_administrativa:
+        base.nomina_administrativa +
+        personalAdmin +
+        (adicionales.nomina_administrativa || 0),
+      mantenimiento: base.mantenimiento + (adicionales.mantenimiento || 0),
+    };
+    const otrosAdicionales = Object.entries(adicionales)
+      .filter(([rubroId]) => !RUBROS_PRINCIPALES.includes(rubroId))
+      .reduce((suma, [, valor]) => suma + (Number(valor) || 0), 0);
+    const totalFijos =
+      totales.arrendamiento +
+      totales.servicios_publicos +
+      totales.nomina_administrativa +
+      totales.mantenimiento +
+      otrosAdicionales;
+
+    return {
+      adicionales,
+      base,
+      personalAdmin,
+      totales,
+      otrosAdicionales,
+      totalFijos,
+      cantidadAdicionales: (sede.costos_adicionales || []).length,
+    };
+  };
+
+  const partesBase = (base, adicional, extra = []) => {
+    const partes = [`Base ${formatearMoneda(base)}`];
+    if (Number(extra[0]) > 0) {
+      partes.push(`Personal ${formatearMoneda(extra[0])}`);
+    }
+    if (Number(adicional) > 0) {
+      partes.push(`Adic. ${formatearMoneda(adicional)}`);
+    }
+    return partes.join(' + ');
+  };
 
   const updateCostoField = (sedeId, costoId, field, value) => {
     setSedes((current) =>
@@ -295,7 +382,7 @@ export default function Sedes() {
     <div className="max-w-7xl">
       <AyudaPantalla titulo="Ayuda · Paso 1: Sedes">
         <p>
-          Registra las sedes, sus cuatro costos fijos base y los costos fijos adicionales que necesite. El volumen de la sede se administra en el paso 6 (Volúmenes) y aquí solo se muestra.
+          Registra las sedes, sus costos fijos base y los costos adicionales. El volumen se administra en el paso 6 (Volúmenes).
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>ID:</strong> identifica la sede en todo el sistema; no se puede cambiar después de crearla.</li>
@@ -305,19 +392,20 @@ export default function Sedes() {
           <li><strong>Nómina administrativa base:</strong> costo mensual de administración capturado manualmente. La nómina del personal con categoría <strong>Administrativos</strong> en Personal se suma a este valor.</li>
           <li><strong>Mantenimiento:</strong> mantenimiento, reparaciones y otros costos fijos.</li>
           <li><strong>Volumen inicial:</strong> volumen mensual esperado al crear la sede; después se ajusta por examen en Volúmenes.</li>
-          <li><strong>Costos adicionales:</strong> al final de la página se pueden agregar conceptos ilimitados por sede (servicios, comunicaciones, seguros, licencias, etc.). Cada uno debe clasificarse en un rubro y se suma al costo fijo mensual.</li>
+          <li><strong>Costos adicionales:</strong> se agregan al final de la página. Cada uno debe clasificarse en un rubro; los de Arrendamiento, Servicios públicos, Nómina administrativa o Mantenimiento se suman en la columna principal correspondiente, y los demás se agrupan en Adicionales.</li>
+          <li><strong>Adicionales:</strong> muestra solo los rubros sin columna principal. <strong>Ver detalle</strong> despliega todos los conceptos adicionales y en qué columna quedó cada uno.</li>
           <li><strong>Rubro:</strong> clasificación del costo para la discriminación por rubro. Los rubros se administran en Configuración → Rubros de costos.</li>
           <li><strong>Valores:</strong> los importes se muestran con separador de miles (punto) y decimales con coma. Al entrar al campo puedes escribir el número sin formato.</li>
         </ul>
         <p>
-          Para editar una sede existente, modifica su nombre o sus cuatro costos base en la fila y pulsa <strong>Guardar</strong>. Los costos adicionales se administran en la sección <strong>Costos adicionales por sede</strong>, al final de la página. La nómina administrativa del personal de la sede se suma automáticamente. Los cambios quedan registrados en Auditoría.
+          Cada columna principal muestra el total del rubro: costo base + adicionales del mismo rubro. Para editar el nombre o los costos base de una sede, pulsa <strong>Editar</strong>; los costos adicionales se administran en <strong>Costos adicionales por sede</strong>, al final de la página. La nómina administrativa del personal de la sede se suma automáticamente. Los cambios quedan registrados en Auditoría.
         </p>
       </AyudaPantalla>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm uppercase tracking-[0.2em] text-lime-700">Configuración</p>
-          <h1 className="text-3xl font-bold text-slate-900">Sedes y Costos Fijos</h1>
+          <h1 className="text-3xl font-bold text-slate-900">Sedes y costos fijos</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           {sedes.length > 0 && (
@@ -369,98 +457,122 @@ export default function Sedes() {
               <th className="p-3">{nombreRubro('servicios_publicos', 'Servicios públicos')}</th>
               <th className="p-3">{nombreRubro('nomina_administrativa', 'Nómina administrativa')}</th>
               <th className="p-3">{nombreRubro('mantenimiento', 'Mantenimiento')}</th>
-              <th className="p-3">Total fijos</th>
-              <th className="p-3">Volumen total</th>
+              <th className="p-3">
+                Adicionales
+                <span className="mt-1 block text-[9px] font-medium normal-case tracking-normal text-slate-400">Otros rubros + detalle</span>
+              </th>
+              <th className="p-3 text-right">Total fijos</th>
               <th className="p-3">Acción</th>
             </tr>
           </thead>
           <tbody>
             {sedes.map((sede) => {
-              const adicionalesRubro = sumarAdicionalesPorRubro(sede.costos_adicionales);
+              const resumen = calcularResumenSede(sede);
+              const abierto = detalleSedeId === sede.id;
 
               return (
-              <tr key={sede.id} className="border-t border-slate-200">
-                <td className="p-3 align-top">
-                  {esAdministrador ? (
-                    <input
-                      value={sede.nombre ?? ''}
-                      onChange={(event) => updateField(sede.id, 'nombre', event.target.value)}
-                      aria-label={`Nombre de ${sede.id}`}
-                      title="Nombre visible de la sede en toda la aplicación."
-                      className="w-48 rounded border border-slate-200 bg-slate-50 p-2 font-semibold text-slate-900"
-                    />
-                  ) : (
-                    <span className="font-semibold text-slate-900">{sede.nombre}</span>
+                <Fragment key={sede.id}>
+                  <tr className="border-t border-slate-200">
+                    <td className="p-3 align-top">
+                      <div className="font-semibold text-slate-900">{sede.nombre}</div>
+                      <div className="mt-1 text-[10px] font-normal uppercase tracking-[0.12em] text-slate-400">
+                        ID: {IDS_SEDE_VISIBLES[String(sede.id || '').toLowerCase()] || sede.id}
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="font-semibold text-slate-900">{formatearMoneda(resumen.totales.arrendamiento)}</div>
+                      <div className="mt-1 text-[10px] leading-4 text-slate-400">
+                        {partesBase(resumen.base.arrendamiento, resumen.adicionales.arrendamiento)}
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="font-semibold text-slate-900">{formatearMoneda(resumen.totales.servicios_publicos)}</div>
+                      <div className="mt-1 text-[10px] leading-4 text-slate-400">
+                        {partesBase(resumen.base.servicios_publicos, resumen.adicionales.servicios_publicos)}
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="font-semibold text-slate-900">{formatearMoneda(resumen.totales.nomina_administrativa)}</div>
+                      <div className="mt-1 text-[10px] leading-4 text-slate-400">
+                        {partesBase(
+                          resumen.base.nomina_administrativa,
+                          resumen.adicionales.nomina_administrativa,
+                          [resumen.personalAdmin]
+                        )}
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="font-semibold text-slate-900">{formatearMoneda(resumen.totales.mantenimiento)}</div>
+                      <div className="mt-1 text-[10px] leading-4 text-slate-400">
+                        {partesBase(resumen.base.mantenimiento, resumen.adicionales.mantenimiento)}
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="font-medium text-slate-600">
+                        Otros rubros: {formatearMoneda(resumen.otrosAdicionales)}
+                      </div>
+                      {resumen.cantidadAdicionales > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleDetalleSede(sede.id)}
+                          title="Ver todos los conceptos adicionales de la sede y en qué columna quedó cada uno."
+                          aria-expanded={abierto}
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-900"
+                        >
+                          {abierto ? 'Ocultar detalle' : `Ver detalle (${resumen.cantidadAdicionales})`}
+                          <span>{abierto ? '▴' : '▾'}</span>
+                        </button>
+                      ) : (
+                        <div className="mt-1 text-xs text-slate-400">Sin adicionales</div>
+                      )}
+                    </td>
+                    <td className="p-3 text-right">
+                      <div className="font-semibold text-slate-900">{formatearMoneda(resumen.totalFijos)}</div>
+                    </td>
+                    <td className="p-3">
+                      {esAdministrador ? (
+                        <button
+                          type="button"
+                          onClick={() => abrirEdicion(sede)}
+                          className="rounded-lg border border-lime-200 bg-lime-50 px-3 py-2 text-xs font-semibold text-lime-800 hover:bg-lime-100"
+                        >
+                          Editar
+                        </button>
+                      ) : (
+                        <span className="text-xs text-slate-500">Solo lectura</span>
+                      )}
+                    </td>
+                  </tr>
+                  {abierto && (
+                    <tr className="border-b border-slate-200 bg-slate-50">
+                      <td colSpan={8}>
+                        <DetalleAdicionalesSede
+                          sede={sede}
+                          principales={RUBROS_PRINCIPALES}
+                          nombreRubro={nombreRubro}
+                        />
+                      </td>
+                    </tr>
                   )}
-                  <div className="mt-1 text-[10px] font-normal uppercase tracking-[0.12em] text-slate-400">
-                    ID: {IDS_SEDE_VISIBLES[String(sede.id || '').toLowerCase()] || sede.id}
-                  </div>
-                </td>
-                <td className="p-3">
-                  <MonedaInput aria-label={`${nombreRubro('arrendamiento', 'Arrendamiento')} de ${sede.nombre}`} title="Alquiler mensual base de la sede." disabled={!esAdministrador} value={sede.arriendo ?? 0} onChange={(valor) => updateField(sede.id, 'arriendo', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
-                  {Number(adicionalesRubro.arrendamiento) > 0 && (
-                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
-                      Adicionales: {formatearMoneda(adicionalesRubro.arrendamiento)}
-                    </p>
-                  )}
-                </td>
-                <td className="p-3">
-                  <MonedaInput aria-label={`${nombreRubro('servicios_publicos', 'Servicios públicos')} de ${sede.nombre}`} title="Servicios públicos base de la sede." disabled={!esAdministrador} value={sede.servicios ?? 0} onChange={(valor) => updateField(sede.id, 'servicios', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
-                  {Number(adicionalesRubro.servicios_publicos) > 0 && (
-                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
-                      Adicionales: {formatearMoneda(adicionalesRubro.servicios_publicos)}
-                    </p>
-                  )}
-                </td>
-                <td className="p-3">
-                  <MonedaInput aria-label={`${nombreRubro('nomina_administrativa', 'Nómina administrativa')} base de ${sede.nombre}`} title="Nómina administrativa base. La nómina administrativa de Personal y los adicionales del mismo rubro se muestran debajo." disabled={!esAdministrador} value={sede.admin ?? 0} onChange={(valor) => updateField(sede.id, 'admin', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
-                  {Number(sede.nomina_admin_personal) > 0 && (
-                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
-                      Personal: {formatearMoneda(sede.nomina_admin_personal)}
-                    </p>
-                  )}
-                  {Number(adicionalesRubro.nomina_administrativa) > 0 && (
-                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
-                      Adicionales: {formatearMoneda(adicionalesRubro.nomina_administrativa)}
-                    </p>
-                  )}
-                </td>
-                <td className="p-3">
-                  <MonedaInput aria-label={`${nombreRubro('mantenimiento', 'Mantenimiento')} de ${sede.nombre}`} title="Mantenimiento, reparaciones y otros costos fijos." disabled={!esAdministrador} value={sede.mtto ?? 0} onChange={(valor) => updateField(sede.id, 'mtto', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" />
-                  {Number(adicionalesRubro.mantenimiento) > 0 && (
-                    <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-slate-400">
-                      Adicionales: {formatearMoneda(adicionalesRubro.mantenimiento)}
-                    </p>
-                  )}
-                </td>
-                <td className="p-3" title="Suma de arriendo, servicios, nómina administrativa, mantenimiento, costos adicionales y nómina administrativa de Personal.">
-                  <div className="font-semibold text-slate-900">{formatearMoneda(sede.total_costos_fijos)}</div>
-                  {Number(sede.otros_costos_fijos) > 0 && (
-                    <div className="text-[10px] uppercase tracking-[0.08em] text-slate-400">
-                      Adicionales: {formatearMoneda(sede.otros_costos_fijos)}
-                    </div>
-                  )}
-                </td>
-                <td className="p-3 text-slate-700">{Number(sede.volumen || 0).toLocaleString('es-CO')}</td>
-                <td className="p-3">
-                  {esAdministrador ? (
-                    <button onClick={() => handleSave(sede)} disabled={savingId === sede.id} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-50">
-                      {savingId === sede.id ? 'Guardando...' : 'Guardar'}
-                    </button>
-                  ) : (
-                    <span className="text-xs text-slate-500">Solo lectura</span>
-                  )}
-                </td>
-              </tr>
+                </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
 
-      <div className="mt-2 space-y-1 text-xs leading-5 text-slate-500">
+      <div className="mt-3 space-y-1 text-xs leading-5 text-slate-500">
         <p>
-          <strong>Total fijos</strong> = {nombreRubro('arrendamiento', 'Arrendamiento')} + {nombreRubro('servicios_publicos', 'Servicios públicos')} + {nombreRubro('nomina_administrativa', 'Nómina administrativa')} base + {nombreRubro('mantenimiento', 'Mantenimiento')} + costos adicionales + nómina administrativa de Personal.
+          <strong>Total fijos</strong> = {nombreRubro('arrendamiento', 'Arrendamiento')} + {nombreRubro('servicios_publicos', 'Servicios públicos')} + {nombreRubro('nomina_administrativa', 'Nómina administrativa')} + {nombreRubro('mantenimiento', 'Mantenimiento')} + Adicionales (otros rubros).
+        </p>
+        <p>
+          Los adicionales clasificados en {nombreRubro('arrendamiento', 'Arrendamiento')}, {nombreRubro('servicios_publicos', 'Servicios públicos')}, {nombreRubro('nomina_administrativa', 'Nómina administrativa')} o {nombreRubro('mantenimiento', 'Mantenimiento')} ya están sumados en su columna principal. No se vuelven a sumar en Total fijos.
+        </p>
+        <p>
+          <strong>Adicionales</strong> muestra únicamente los demás rubros (Comunicaciones, Seguridad, Aseo y residuos, etc.). El botón <strong>Ver detalle</strong> despliega todos los conceptos adicionales e indica en qué columna quedó cada uno.
+        </p>
+        <p>
+          Los costos base se editan con <strong>Editar</strong>; los costos adicionales se administran en la sección inferior.
         </p>
         {totalNominaAdminPersonal === 0 ? (
           <p>
@@ -675,6 +787,21 @@ export default function Sedes() {
           </div>
         </section>
       )}
+
+      <EditarSedeModal
+        sede={sedeEditando}
+        form={formEdicion}
+        onChange={cambiarCampoEdicion}
+        onSubmit={handleGuardarEdicion}
+        onClose={cerrarEdicion}
+        saving={guardandoEdicion}
+        error={edicionError}
+        idVisible={
+          sedeEditando
+            ? IDS_SEDE_VISIBLES[String(sedeEditando.id || '').toLowerCase()] || sedeEditando.id
+            : undefined
+        }
+      />
     </div>
   );
 }

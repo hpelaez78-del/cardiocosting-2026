@@ -1,11 +1,89 @@
 import { Fragment, useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
 import api from '../api/axiosConfig';
 import AyudaPantalla from '../components/AyudaPantalla';
 import { useSedeContext } from '../context/SedeContext';
 import useConvenioSeleccionado from '../hooks/useConvenioSeleccionado';
+import { exportarCsv, nombreArchivoReporte } from '../utils/exportar';
 import { formatearMoneda, formatearNumero } from '../utils/formato';
 
-export default function EvaluadorSede() {
+const tarjetaBase = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
+
+const TarjetaKpi = ({ titulo, valor, ayuda, color = 'text-slate-900' }) => (
+  <div className={tarjetaBase} title={ayuda}>
+    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{titulo}</p>
+    <p className={`mt-2 text-lg font-bold ${color}`}>{valor}</p>
+    {ayuda && <p className="mt-1 text-[10px] leading-4 text-slate-500">{ayuda}</p>}
+  </div>
+);
+
+const Barras = ({ titulo, items, formateador = formatearMoneda }) => {
+  const maximo = Math.max(...items.map((item) => Number(item.valor) || 0), 0);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{titulo}</p>
+      {items.length === 0 || maximo <= 0 ? (
+        <p className="mt-3 text-xs text-slate-500">Sin información para graficar.</p>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {items.map((item) => (
+            <div key={item.label}>
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-slate-700">{item.label}</span>
+                <span className="text-slate-600">{formateador(item.valor)}</span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className={`h-full rounded-full ${item.color || 'bg-sky-500'}`}
+                  style={{ width: `${Math.min(100, ((Number(item.valor) || 0) / maximo) * 100)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const MargenExamenes = ({ items }) => {
+  const conMargen = items.filter((item) => item.tieneMargen);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Margen por examen</p>
+      {conMargen.length === 0 ? (
+        <p className="mt-3 text-xs text-slate-500">No hay tarifas configuradas para calcular el margen.</p>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {items.map((item) => {
+            const margen = Number(item.margen) || 0;
+            const tieneMargen = item.tieneMargen;
+            const ancho = tieneMargen ? Math.min(100, Math.abs(margen)) : 0;
+            const color = margen >= 0 ? 'bg-emerald-500' : 'bg-rose-500';
+
+            return (
+              <div key={item.id}>
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <span className="font-medium text-slate-700">{item.nombre}</span>
+                  <span className={`font-semibold ${margen >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                    {tieneMargen ? `${formatearNumero(margen, 1)}%` : '—'}
+                  </span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className={`h-full rounded-full ${color}`} style={{ width: `${ancho}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default function EvaluadorSede({ embebido = false, vista = 'todo' }) {
   const { sedes, selectedSede, setSelectedSede } = useSedeContext();
   const [convenios, setConvenios] = useState([]);
   const [selectedConvenioId, setSelectedConvenioId] = useConvenioSeleccionado();
@@ -83,32 +161,134 @@ export default function EvaluadorSede() {
     setExpandidos((actual) => ({ ...actual, [examenId]: !actual[examenId] }));
   };
 
+  const filasEvaluacion = Array.isArray(evaluacion?.evaluacion) ? evaluacion.evaluacion : [];
+  const totales = filasEvaluacion.reduce(
+    (acumulado, item) => {
+      const volumen = Number(item.vol_mes) || 0;
+      acumulado.volumen += volumen;
+      acumulado.ingreso += (Number(item.tarifaConvenio) || 0) * volumen;
+      acumulado.costo += (Number(item.costoTotal) || 0) * volumen;
+      acumulado.utilidad += (Number(item.utilidad) || 0) * volumen;
+      return acumulado;
+    },
+    { volumen: 0, ingreso: 0, costo: 0, utilidad: 0 }
+  );
+  const margenConsolidado =
+    totales.ingreso > 0 ? (totales.utilidad / totales.ingreso) * 100 : null;
+
+  const composicion = [
+    {
+      label: 'Personal directo',
+      valor: filasEvaluacion.reduce(
+        (suma, item) => suma + (Number(item.costoPersonalDirecto) || 0) * (Number(item.vol_mes) || 0),
+        0
+      ),
+      color: 'bg-sky-500',
+    },
+    {
+      label: 'Honorarios',
+      valor: filasEvaluacion.reduce(
+        (suma, item) => suma + (Number(item.costoPersonalHonorarios) || 0) * (Number(item.vol_mes) || 0),
+        0
+      ),
+      color: 'bg-cyan-500',
+    },
+    {
+      label: 'Insumos',
+      valor: filasEvaluacion.reduce(
+        (suma, item) => suma + (Number(item.costoInsumos) || 0) * (Number(item.vol_mes) || 0),
+        0
+      ),
+      color: 'bg-amber-500',
+    },
+    {
+      label: 'Depreciación',
+      valor: filasEvaluacion.reduce(
+        (suma, item) => suma + (Number(item.costoDepreciacion) || 0) * (Number(item.vol_mes) || 0),
+        0
+      ),
+      color: 'bg-violet-500',
+    },
+    {
+      label: 'Costos fijos y administrativos',
+      valor: filasEvaluacion.reduce(
+        (suma, item) => suma + (Number(item.costoFijoProrrateado) || 0) * (Number(item.vol_mes) || 0),
+        0
+      ),
+      color: 'bg-lime-500',
+    },
+  ];
+
+  const volumenPorExamen = filasEvaluacion.map((item) => ({
+    label: item.nombre || item.examenId,
+    valor: Number(item.vol_mes) || 0,
+    color: 'bg-indigo-500',
+  }));
+
+  const margenes = filasEvaluacion.map((item) => ({
+    id: item.examenId,
+    nombre: item.nombre || item.examenId,
+    margen: Number(item.margenPct),
+    tieneMargen: item.margenPct !== null && item.margenPct !== undefined,
+  }));
+
+  const mostrarFijos = vista === 'todo' || vista === 'sede';
+  const mostrarExamenes = vista === 'todo' || vista === 'examen';
+  const mostrarAnalitica = vista === 'analitica';
+
+  const exportarExamenes = () => {
+    exportarCsv(
+      nombreArchivoReporte('examenes-sede', evaluacion?.nombreSede || selectedSede),
+      filasEvaluacion.map((item) => ({
+        Examen: item.nombre || item.examenId,
+        'Tarifa convenio': Number(item.tarifaConvenio) || 0,
+        'Costo total': Number(item.costoTotal) || 0,
+        Utilidad: Number(item.utilidad) || 0,
+        'Margen %': item.margenPct ?? '',
+        Volumen: Number(item.vol_mes) || 0,
+      }))
+    );
+  };
+
+  const exportarFijos = () => {
+    exportarCsv(
+      nombreArchivoReporte('costos-fijos-sede', evaluacion?.nombreSede || selectedSede),
+      (evaluacion?.costosFijosPorRubro || []).map((rubro) => ({
+        Rubro: rubro.rubroNombre,
+        Grupo: rubro.grupo,
+        'Valor mensual': Number(rubro.valorMensual) || 0,
+      }))
+    );
+  };
+
   return (
     <div className="max-w-7xl">
-      <AyudaPantalla titulo="Ayuda · Paso 9: Evaluador">
-        <p>
-          Compara la tarifa del convenio con el costo real de cada examen y su margen. Este es el paso previo a la simulación.
-        </p>
-        <ul className="list-disc space-y-1 pl-5">
-          <li><strong>Sede:</strong> sede evaluada. El costo fijo se prorratea según su volumen.</li>
-          <li><strong>Convenio:</strong> tarifa con la que se valora cada examen.</li>
-          <li><strong>Tarifa convenio:</strong> precio acordado para el examen en el convenio seleccionado.</li>
-          <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario, incluidos los costos fijos adicionales, la nómina administrativa, los indirectos de personal directo y los costos globales distribuidos.</li>
-          <li><strong>Costos fijos por rubro:</strong> muestra el detalle mensual de arrendamiento, servicios, nómina administrativa, mantenimiento y costos adicionales clasificados por rubro.</li>
-          <li><strong>Desglose:</strong> pulsa <strong>Desglose</strong> en un examen para ver personal directo, honorarios, insumos, depreciación, costo fijo y el detalle de los roles que aportan minutos.</li>
-          <li><strong>Personal directo:</strong> se cargan en Personal con sueldo y provisiones, y se asignan por minutos en Exámenes. El costo directo se calcula por las sedes donde participa el cargo; el tiempo restante se registra como costo indirecto de esas sedes.</li>
-          <li><strong>Personal por honorarios:</strong> se carga en Personal y su costo es un valor fijo por examen y por sede, que se define en Exámenes → Honorarios fijos.</li>
-          <li><strong>Personal administrativo:</strong> su nómina se distribuye por volumen entre todas las sedes; no se asigna por minutos a los exámenes.</li>
-          <li><strong>Utilidad:</strong> tarifa menos costo total.</li>
-          <li><strong>Margen %:</strong> utilidad dividida por la tarifa. Un margen negativo indica que la tarifa no cubre el costo.</li>
-        </ul>
-        <p>
-          El desglose muestra los componentes del costo; el costo total se calcula con las fórmulas configuradas en Configuración → Fórmulas de costos.
-        </p>
-      </AyudaPantalla>
+      {!embebido && (
+        <AyudaPantalla titulo="Ayuda · Paso 9: Reportes y Analítica">
+          <p>
+            Compara la tarifa del convenio con el costo real de cada examen y su margen. Este es el paso previo a la simulación.
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><strong>Sede:</strong> sede evaluada. El costo fijo se prorratea según su volumen.</li>
+            <li><strong>Convenio:</strong> tarifa con la que se valora cada examen.</li>
+            <li><strong>Tarifa convenio:</strong> precio acordado para el examen en el convenio seleccionado.</li>
+            <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario, incluidos los costos fijos adicionales, la nómina administrativa, los indirectos de personal directo y los costos globales distribuidos.</li>
+            <li><strong>Costos fijos por rubro:</strong> muestra el detalle mensual de arrendamiento, servicios, nómina administrativa, mantenimiento y costos adicionales clasificados por rubro.</li>
+            <li><strong>Desglose:</strong> pulsa <strong>Desglose</strong> en un examen para ver personal directo, honorarios, insumos, depreciación, costo fijo y el detalle de los roles que aportan minutos.</li>
+            <li><strong>Personal directo:</strong> se cargan en Personal con sueldo y provisiones, y se asignan por minutos en Exámenes. El costo directo se calcula por las sedes donde participa el cargo; el tiempo restante se registra como costo indirecto de esas sedes.</li>
+            <li><strong>Personal por honorarios:</strong> se carga en Personal y su costo es un valor fijo por examen y por sede, que se define en Exámenes → Honorarios fijos.</li>
+            <li><strong>Personal administrativo:</strong> su nómina se distribuye por volumen entre todas las sedes; no se asigna por minutos a los exámenes.</li>
+            <li><strong>Utilidad:</strong> tarifa menos costo total.</li>
+            <li><strong>Margen %:</strong> utilidad dividida por la tarifa. Un margen negativo indica que la tarifa no cubre el costo.</li>
+          </ul>
+          <p>
+            El desglose muestra los componentes del costo; el costo total se calcula con las fórmulas configuradas en Configuración → Fórmulas de costos.
+          </p>
+        </AyudaPantalla>
+      )}
 
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">Evaluación Financiera por Sede</h1>
+        {!embebido && <h1 className="text-2xl font-bold text-slate-900">Evaluación Financiera por Sede</h1>}
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-500" htmlFor="evaluador-sede">Sede</label>
@@ -167,7 +347,44 @@ export default function EvaluadorSede() {
         <p className="text-slate-600">Calculando estructura de costos...</p>
       ) : evaluacion?.evaluacion?.length ? (
         <>
-          {Array.isArray(evaluacion.costosFijosPorRubro) && evaluacion.costosFijosPorRubro.length > 0 && (
+          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <TarjetaKpi
+              titulo="Volumen mensual"
+              valor={formatearNumero(totales.volumen)}
+              ayuda="Volumen del convenio para la sede evaluada."
+            />
+            <TarjetaKpi
+              titulo="Ingreso mensual"
+              valor={formatearMoneda(totales.ingreso)}
+              ayuda="Tarifa del convenio multiplicada por el volumen."
+            />
+            <TarjetaKpi
+              titulo="Costo mensual"
+              valor={formatearMoneda(totales.costo)}
+              ayuda="Costo total de los exámenes de la sede."
+              color="text-rose-700"
+            />
+            <TarjetaKpi
+              titulo="Utilidad mensual"
+              valor={formatearMoneda(totales.utilidad)}
+              ayuda="Ingreso menos costo total."
+              color={totales.utilidad >= 0 ? 'text-emerald-700' : 'text-rose-700'}
+            />
+            <TarjetaKpi
+              titulo="Margen consolidado"
+              valor={margenConsolidado === null ? '—' : `${formatearNumero(margenConsolidado, 2)} %`}
+              ayuda="Utilidad dividida por el ingreso total."
+              color={
+                margenConsolidado === null
+                  ? 'text-slate-900'
+                  : margenConsolidado >= 0
+                    ? 'text-emerald-700'
+                    : 'text-rose-700'
+              }
+            />
+          </div>
+
+          {mostrarFijos && Array.isArray(evaluacion.costosFijosPorRubro) && evaluacion.costosFijosPorRubro.length > 0 && (
             <div className="mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow">
               <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
                 <div>
@@ -179,6 +396,14 @@ export default function EvaluadorSede() {
                   <p className="mt-1">Indirectos de personal directo: <strong className="text-slate-700">{formatearMoneda(evaluacion.costosIndirectosPersonal)}</strong></p>
                   <p className="mt-1">Costos globales distribuidos: <strong className="text-slate-700">{formatearMoneda(evaluacion.costosGlobalesDistribuidos)}</strong></p>
                   <p className="mt-1">Total costos fijos: <strong className="text-slate-700">{formatearMoneda(evaluacion.costosFijosPorRubro.reduce((suma, rubro) => suma + (Number(rubro.valorMensual) || 0), 0))}</strong></p>
+                  <button
+                    type="button"
+                    onClick={exportarFijos}
+                    className="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Exportar costos fijos
+                  </button>
                 </div>
               </div>
               <div className="overflow-x-auto">
@@ -204,9 +429,18 @@ export default function EvaluadorSede() {
             </div>
           )}
 
+          {mostrarExamenes && (
           <div className="overflow-x-auto rounded-lg bg-white shadow">
-          <div className="border-b border-slate-200 px-4 py-3 text-xs text-slate-500">
-            Convenio aplicado: <span className="font-semibold text-slate-700">{evaluacion.convenioNombre || 'Sin convenio'}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-xs text-slate-500">
+            <span>Convenio aplicado: <span className="font-semibold text-slate-700">{evaluacion.convenioNombre || 'Sin convenio'}</span></span>
+            <button
+              type="button"
+              onClick={exportarExamenes}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Exportar CSV
+            </button>
           </div>
           <table className="w-full border-collapse text-left">
             <thead>
@@ -340,6 +574,24 @@ export default function EvaluadorSede() {
             </tbody>
           </table>
         </div>
+          )}
+
+          {mostrarAnalitica && (
+            <div className="space-y-4">
+              <div className="grid gap-4 xl:grid-cols-2">
+                <Barras
+                  titulo="Composición mensual del costo"
+                  items={composicion}
+                />
+                <Barras
+                  titulo="Volumen mensual por examen"
+                  items={volumenPorExamen}
+                  formateador={(valor) => formatearNumero(valor)}
+                />
+              </div>
+              <MargenExamenes items={margenes} />
+            </div>
+          )}
         </>
       ) : (
         <p className="text-gray-500">Seleccione una sede para ver el análisis de costos.</p>

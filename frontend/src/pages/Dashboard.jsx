@@ -1,11 +1,11 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Activity,
   AlertCircle,
   BarChart3,
   Boxes,
   Building2,
+  ChartNoAxesCombined,
   Globe,
   Microscope,
   RefreshCw,
@@ -245,7 +245,7 @@ export default function Dashboard() {
     { paso: 6, to: '/globales', label: 'Costos globales', icon: Globe, badge: resumenGlobal ? 'Costos de la compañía' : 'Configura globales', permiso: 'globales.ver' },
     { paso: 7, to: '/convenios', label: 'Convenios', icon: Stethoscope, badge: 'Tarifas por EPS', permiso: 'convenios.ver' },
     { paso: 8, to: '/volumenes', label: 'Volúmenes', icon: BarChart3, badge: totalVolumen > 0 ? `${totalVolumen.toLocaleString('es-CO', { maximumFractionDigits: 0 })} pacientes/mes` : 'Configura volúmenes', permiso: 'volumenes.ver' },
-    { paso: 9, to: '/evaluador', label: 'Evaluador', icon: Activity, badge: `${countGanancia} en ganancia`, permiso: 'evaluador.ver' },
+    { paso: 9, to: '/reportes', label: 'Reportes y Analítica', icon: ChartNoAxesCombined, badge: `${countGanancia} en ganancia`, permiso: 'evaluador.ver' },
     { paso: 10, to: '/simulador', label: 'Simulador', icon: TrendingUp, badge: 'Qué pasaría si...', permiso: 'simulador.ver' },
   ];
   const pasosVisibles = pasos.filter((tab) => tienePermiso(tab.permiso));
@@ -264,7 +264,7 @@ export default function Dashboard() {
           <li><strong>Estado general:</strong> indica si la sede está rentable o si hay procedimientos en pérdida.</li>
         </ul>
         <p>
-          Ruta recomendada: 1 Sedes, 2 Personal, 3 Exámenes, 4 Insumos, 5 Equipos, 6 Costos globales, 7 Convenios, 8 Volúmenes, 9 Evaluador y 10 Simulador.
+          Ruta recomendada: 1 Sedes, 2 Personal, 3 Exámenes, 4 Insumos, 5 Equipos, 6 Costos globales, 7 Convenios, 8 Volúmenes, 9 Reportes y Analítica y 10 Simulador.
         </p>
       </AyudaPantalla>
 
@@ -460,7 +460,7 @@ export default function Dashboard() {
         </>
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm">
-          Tu rol no tiene acceso al resumen financiero (Evaluador). Puedes usar los módulos habilitados desde la ruta de trabajo.
+          Tu rol no tiene acceso al resumen financiero (Reportes y Analítica). Puedes usar los módulos habilitados desde la ruta de trabajo.
         </div>
       )}
 
@@ -469,7 +469,7 @@ export default function Dashboard() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">Ruta de trabajo</p>
           <h3 className="mt-1 text-xl font-bold text-slate-900">Paso a paso antes de simular</h3>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">
-            Completa los pasos 1 a 8 para cargar los datos del modelo, revisa el margen en el Evaluador (9) y prueba escenarios en el Simulador (10).
+            Completa los pasos 1 a 8 para cargar los datos del modelo, revisa el margen en Reportes y Analítica (9) y prueba escenarios en el Simulador (10).
           </p>
         </div>
 

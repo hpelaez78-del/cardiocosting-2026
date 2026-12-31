@@ -6,7 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { SedeProvider } from './context/SedeContext';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
-import EvaluadorSede from './pages/EvaluadorSede';
+import Reportes from './pages/Reportes';
 import Sedes from './pages/Sedes';
 import Personal from './pages/Personal';
 import Convenios from './pages/Convenios';
@@ -53,9 +53,10 @@ export default function App() {
             >
               <Route index element={<Dashboard />} />
               <Route
-                path="evaluador"
-                element={<RutaPermiso permiso="evaluador.ver"><EvaluadorSede /></RutaPermiso>}
+                path="reportes"
+                element={<RutaPermiso permiso="evaluador.ver"><Reportes /></RutaPermiso>}
               />
+              <Route path="evaluador" element={<Navigate to="/reportes" replace />} />
               <Route
                 path="sedes"
                 element={<RutaPermiso permiso="sedes.ver"><Sedes /></RutaPermiso>}

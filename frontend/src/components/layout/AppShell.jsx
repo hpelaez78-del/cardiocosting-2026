@@ -5,10 +5,10 @@ import CambiarPasswordModal from '../CambiarPasswordModal';
 import { useAuth } from '../../context/AuthContext';
 import { useSedeContext } from '../../context/SedeContext';
 import {
-  Activity,
   BarChart3,
   Boxes,
   Building2,
+  ChartNoAxesCombined,
   ChevronDown,
   CircleUserRound,
   Globe,
@@ -47,7 +47,7 @@ const navGroups = [
   {
     label: 'Análisis y simulación',
     items: [
-      { to: '/evaluador', label: 'Evaluador', icon: Activity, step: 9, permiso: 'evaluador.ver' },
+      { to: '/reportes', label: 'Reportes y Analítica', icon: ChartNoAxesCombined, step: 9, permiso: 'evaluador.ver' },
       { to: '/simulador', label: 'Simulador', icon: TrendingUp, step: 10, permiso: 'simulador.ver' },
     ],
   },
@@ -67,7 +67,7 @@ const navGroups = [
 
 const routeTitles = {
   '/': { title: 'Dashboard', subtitle: 'Rentabilidad y costos por sede' },
-  '/evaluador': { title: 'Evaluador', subtitle: 'Análisis financiero por examen', step: 9 },
+  '/reportes': { title: 'Reportes y Analítica', subtitle: 'Costos globales, por sede y por examen', step: 9 },
   '/sedes': { title: 'Sedes', subtitle: 'Sedes y costos fijos', step: 1 },
   '/examenes': { title: 'Exámenes', subtitle: 'Catálogo y parámetros de costo', step: 3 },
   '/personal': { title: 'Personal', subtitle: 'Personal, categorías, honorarios y tiempo de atención', step: 2 },

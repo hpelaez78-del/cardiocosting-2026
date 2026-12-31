@@ -77,7 +77,7 @@ export default function Configuracion() {
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>Parámetros de costos:</strong> horas mensuales globales, provisión por defecto y sede inicial.</li>
           <li><strong>Categorías de personal:</strong> crea categorías y define su método de costo (minutos, fijo por examen, nómina de sede o nómina distribuida por volumen).</li>
-          <li><strong>Rubros de costos:</strong> crea clasificaciones para los costos adicionales por sede y consulta su detalle en el Evaluador.</li>
+          <li><strong>Rubros de costos:</strong> crea clasificaciones para los costos adicionales por sede y consulta su detalle en Reportes y Analítica.</li>
           <li><strong>Fórmulas de costos:</strong> define cómo se calculan el costo por minuto, la mano de obra, los insumos, el costo fijo, el costo total, la utilidad y el margen.</li>
           <li><strong>Usuarios:</strong> crea cuentas, asigna rol y sede, restablece contraseñas y activa o desactiva usuarios.</li>
           <li><strong>Roles y permisos:</strong> crea roles y define qué módulos puede ver y editar cada uno.</li>

@@ -158,7 +158,7 @@ export default function Globales() {
           <p className="mt-4 text-2xl font-bold text-slate-900">{formatearMoneda(resumen?.totalCostosGlobales)}</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Total global</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Total costos globales</p>
           <p className="mt-4 text-2xl font-bold text-slate-900">{formatearMoneda(totalGlobal)}</p>
         </div>
       </div>
@@ -302,7 +302,7 @@ export default function Globales() {
               <th className="px-3 py-3 text-right">Volumen</th>
               <th className="px-3 py-3 text-right">Nómina admin. global</th>
               <th className="px-3 py-3 text-right">Otros globales</th>
-              <th className="px-3 py-3 text-right">Total global</th>
+              <th className="px-3 py-3 text-right">Total costos globales</th>
             </tr>
           </thead>
           <tbody>

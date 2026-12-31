@@ -48,7 +48,7 @@ export default function Examenes() {
   const baseAdmin = rolesTodos.filter(
     (rol) =>
       ['medico', 'asistencial'].includes(String(rol.id).toLowerCase()) &&
-      String(rol.metodo_costo || '').toLowerCase() === 'nomina_sede'
+      ['nomina_sede', 'nomina_distribuida'].includes(String(rol.metodo_costo || '').toLowerCase())
   );
   const rolesDirectosAsignados = rolesDirectos.filter((rol) =>
     Object.prototype.hasOwnProperty.call(rolesExamen, rol.id)

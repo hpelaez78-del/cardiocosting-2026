@@ -13,7 +13,9 @@ export default function EditarSedeModal({
 }) {
   if (!sede || !form) return null;
 
-  const nominaPersonal = Number(sede.nomina_admin_personal) || 0;
+  const nominaDistribuida = Number(sede.nomina_admin_distribuida) || 0;
+  const nominaAsignada = Number(sede.nomina_admin_asignada) || 0;
+  const nominaTotal = Number(sede.nomina_admin_personal) || 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
@@ -74,19 +76,6 @@ export default function EditarSedeModal({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-slate-500">Nómina administrativa base</span>
-              <MonedaInput
-                value={form.admin}
-                onChange={(valor) => onChange('admin', valor)}
-                aria-label="Nómina administrativa base"
-                title="Nómina administrativa base. La nómina administrativa de Personal se suma automáticamente."
-                className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800"
-              />
-              <span className="text-[11px] leading-4 text-slate-400">
-                Personal administrativo desde Personal: {formatearMoneda(nominaPersonal)}
-              </span>
-            </label>
-            <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-slate-500">Mantenimiento base</span>
               <MonedaInput
                 value={form.mtto}
@@ -98,9 +87,21 @@ export default function EditarSedeModal({
             </label>
           </div>
 
+          <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-800">
+            <p className="font-semibold">Nómina administrativa distribuida por volumen</p>
+            <p className="mt-1">
+              Distribuida: <strong>{formatearMoneda(nominaDistribuida)}</strong>
+              {nominaAsignada > 0 && <> · Asignada a la sede: <strong>{formatearMoneda(nominaAsignada)}</strong></>}
+              {' '}· Total: <strong>{formatearMoneda(nominaTotal)}</strong>
+            </p>
+            <p className="mt-1 text-[11px] text-sky-700">
+              Se calcula con los salarios del personal Administrativo de Personal; la nómina admin base manual quedó en $0.
+            </p>
+          </div>
+
           <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-500">
             Los costos adicionales y sus rubros se administran en la sección <strong>Costos adicionales por sede</strong>.
-            El volumen se administra en <strong>Volúmenes</strong>.
+            La nómina administrativa se administra en <strong>Personal</strong>. El volumen se administra en <strong>Volúmenes</strong>.
           </p>
 
           <div className="flex flex-wrap justify-end gap-2">

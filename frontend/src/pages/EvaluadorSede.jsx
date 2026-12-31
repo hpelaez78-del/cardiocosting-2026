@@ -93,12 +93,12 @@ export default function EvaluadorSede() {
           <li><strong>Sede:</strong> sede evaluada. El costo fijo se prorratea según su volumen.</li>
           <li><strong>Convenio:</strong> tarifa con la que se valora cada examen.</li>
           <li><strong>Tarifa convenio:</strong> precio acordado para el examen en el convenio seleccionado.</li>
-          <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario, incluidos los costos fijos adicionales y la nómina administrativa de la sede.</li>
+          <li><strong>Costo total:</strong> mano de obra + insumos + depreciación + costo fijo unitario, incluidos los costos fijos adicionales y la nómina administrativa distribuida.</li>
           <li><strong>Costos fijos por rubro:</strong> muestra el detalle mensual de arrendamiento, servicios, nómina administrativa, mantenimiento y costos adicionales clasificados por rubro.</li>
           <li><strong>Desglose:</strong> pulsa <strong>Desglose</strong> en un examen para ver personal directo, honorarios, insumos, depreciación, costo fijo y el detalle de los roles que aportan minutos.</li>
           <li><strong>Personal directo:</strong> se cargan en Personal con sueldo y provisiones, y se asignan por minutos en Exámenes. El costo por minuto usa las horas mensuales globales configuradas en Parámetros de costos.</li>
           <li><strong>Personal por honorarios:</strong> se carga en Personal y su costo es un valor fijo por examen, que se define en Exámenes → Honorarios fijos.</li>
-          <li><strong>Personal administrativo:</strong> su nómina se suma al costo fijo de la sede seleccionada; no se asigna por minutos a los exámenes.</li>
+          <li><strong>Personal administrativo:</strong> su nómina se distribuye por volumen entre todas las sedes; no se asigna por minutos a los exámenes.</li>
           <li><strong>Utilidad:</strong> tarifa menos costo total.</li>
           <li><strong>Margen %:</strong> utilidad dividida por la tarifa. Un margen negativo indica que la tarifa no cubre el costo.</li>
         </ul>
@@ -159,7 +159,7 @@ export default function EvaluadorSede() {
                   <h2 className="mt-1 text-lg font-bold text-slate-900">Detalle por rubro de la sede</h2>
                 </div>
                 <div className="text-right text-xs text-slate-500">
-                  <p>Nómina administrativa desde Personal: <strong className="text-slate-700">{formatearMoneda(evaluacion.nominaAdminPersonal)}</strong></p>
+                  <p>Nómina administrativa distribuida desde Personal: <strong className="text-slate-700">{formatearMoneda(evaluacion.nominaAdminPersonal)}</strong></p>
                   <p className="mt-1">Total costos fijos: <strong className="text-slate-700">{formatearMoneda(evaluacion.costosFijosPorRubro.reduce((suma, rubro) => suma + (Number(rubro.valorMensual) || 0), 0))}</strong></p>
                 </div>
               </div>

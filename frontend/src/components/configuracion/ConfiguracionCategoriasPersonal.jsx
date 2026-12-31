@@ -6,6 +6,7 @@ const METODOS = [
   { value: 'minutos', label: 'Por minutos' },
   { value: 'fijo_examen', label: 'Fijo por examen' },
   { value: 'nomina_sede', label: 'Nómina de sede' },
+  { value: 'nomina_distribuida', label: 'Nómina distribuida por volumen' },
 ];
 
 const METODO_LABEL = Object.fromEntries(METODOS.map((item) => [item.value, item.label]));

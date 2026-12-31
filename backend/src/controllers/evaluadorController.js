@@ -17,6 +17,7 @@ const {
 const { obtenerFormulas } = require('../services/formulaService');
 const { obtenerHorasMesDirectos, obtenerRubrosCostos } = require('../services/catalogosService');
 const { construirCostosFijosPorRubro } = require('../services/costosFijosService');
+const { obtenerNominaAdministrativaPorSede } = require('../services/nominaAdminService');
 const { responderError } = require('../utils/httpErrors');
 
 const evaluarSede = async (req, res) => {
@@ -55,6 +56,15 @@ const evaluarSede = async (req, res) => {
     }
 
     const sede = sedeRes.rows[0];
+    const nomina = await obtenerNominaAdministrativaPorSede(pool);
+    const nominaSede = nomina.porSede.get(String(sede.id)) || {
+      asignada: 0,
+      distribuida: 0,
+      total: 0,
+    };
+    sede.nomina_admin_personal = nominaSede.total;
+    sede.nomina_admin_asignada = nominaSede.asignada;
+    sede.nomina_admin_distribuida = nominaSede.distribuida;
     const formulas = await obtenerFormulas();
     const horasDirectos = await obtenerHorasMesDirectos();
     const convenio = await resolverConvenio(convenioParam);

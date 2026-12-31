@@ -44,6 +44,7 @@ test('normaliza el método de costo y conserva compatibilidad con tipo de vincul
   assert.equal(normalizarMetodoCosto({ metodo_costo: 'minutos' }), 'minutos');
   assert.equal(normalizarMetodoCosto({ metodo_costo: 'fijo_examen' }), 'fijo_examen');
   assert.equal(normalizarMetodoCosto({ metodo_costo: 'nomina_sede' }), 'nomina_sede');
+  assert.equal(normalizarMetodoCosto({ metodo_costo: 'nomina_distribuida' }), 'nomina_distribuida');
   assert.equal(normalizarMetodoCosto({ tipo_vinculacion: 'honorarios' }), 'fijo_examen');
   assert.equal(normalizarMetodoCosto({ tipo_vinculacion: 'directo' }), 'minutos');
 });

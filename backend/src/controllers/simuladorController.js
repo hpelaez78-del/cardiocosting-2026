@@ -17,6 +17,7 @@ const {
 } = require('../services/rolesExtraService');
 const { obtenerFormulas } = require('../services/formulaService');
 const { obtenerHorasMesDirectos } = require('../services/catalogosService');
+const { obtenerNominaAdministrativaPorSede } = require('../services/nominaAdminService');
 const { responderError } = require('../utils/httpErrors');
 const { validarNumero, errorValidacion } = require('../utils/validators');
 
@@ -183,6 +184,17 @@ const simularEscenario = async (req, res) => {
     );
 
     sedeSimulada.volumen = totalVolumen > 0 ? totalVolumen : volumenSimulado;
+
+    const nomina = await obtenerNominaAdministrativaPorSede(pool, {
+      sedeId: sedeBase.id,
+      volumenSimulado: sedeSimulada.volumen,
+    });
+    const nominaSede = nomina.porSede.get(String(sedeBase.id)) || {
+      asignada: 0,
+      distribuida: 0,
+      total: 0,
+    };
+    sedeSimulada.nomina_admin_personal = nominaSede.total;
 
     const resultados = examenesConVolumen.map((examen) => {
       const ajusteExamen = (ajustesExamenes && ajustesExamenes[examen.id]) || {};

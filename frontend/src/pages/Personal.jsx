@@ -18,13 +18,18 @@ const ETIQUETAS_METODO = {
   minutos: 'Costo por minutos',
   fijo_examen: 'Costo fijo por examen',
   nomina_sede: 'Nómina de sede',
+  nomina_distribuida: 'Nómina distribuida por volumen',
 };
 
 const ETIQUETAS_METODO_CORTO = {
   minutos: 'Minutos',
   fijo_examen: 'Fijo',
-  nomina_sede: 'Nómina',
+  nomina_sede: 'Nómina sede',
+  nomina_distribuida: 'Distribuida',
 };
+
+const esMetodoAdministrativo = (metodo) =>
+  metodo === 'nomina_sede' || metodo === 'nomina_distribuida';
 
 const provisionPorDefecto = (metodo) => (metodo === 'fijo_examen' ? 0 : 52);
 
@@ -191,12 +196,13 @@ export default function Personal() {
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>Directos (método por minutos):</strong> sueldo base con provisiones. El costo por minuto usa las <strong>{horasDirectos} horas mensuales</strong> configuradas globalmente. Se les asignan minutos por examen.</li>
           <li><strong>Honorarios (método fijo por examen):</strong> su costo es un valor fijo por examen, configurado en Exámenes → Honorarios fijos. No se calcula por minutos.</li>
-          <li><strong>Administrativos (método nómina de sede):</strong> su sueldo con provisiones se suma a la nómina administrativa de la sede seleccionada y se prorratea en el costo fijo. No se asignan por minutos a exámenes.</li>
+          <li><strong>Administrativos (nómina distribuida por volumen):</strong> su sueldo con provisiones forma un pool global que se reparte entre todas las sedes según su volumen. No requiere seleccionar una sede ni se asigna por minutos a exámenes.</li>
+          <li><strong>Nómina de sede:</strong> método de compatibilidad para categorías anteriores; suma la nómina del rol a una sola sede.</li>
           <li><strong>Horas mensuales globales:</strong> se configuran en Configuración → Parámetros de costos. Inicialmente 182 horas, equivalentes a 42 horas semanales.</li>
-          <li><strong>Nómina administrativa:</strong> el valor base de la sede más la nómina de los administrativos asignados. Si la nómina base ya incluía a esas personas, ajústala para evitar duplicarla.</li>
+          <li><strong>Nómina administrativa:</strong> se calcula con los salarios del personal Administrativo. La nómina admin base manual fue reemplazada y se dejó en $0 para evitar duplicidad.</li>
         </ul>
         <p>
-          <strong>Para incluir más personal:</strong> crea el rol con el formulario superior y elige la categoría. Si es directo, completa sueldo y provisiones y luego asígnale minutos en Exámenes. Si es de honorarios, define su costo fijo por examen. Si es administrativo, selecciona la sede a la que pertenece.
+          <strong>Para incluir más personal:</strong> crea el rol con el formulario superior y elige la categoría. Si es directo, completa sueldo y provisiones y luego asígnale minutos en Exámenes. Si es de honorarios, define su costo fijo por examen. Si es administrativo distribuido, no requiere sede; si usas el método Nómina de sede, selecciona la sede correspondiente.
         </p>
       </AyudaPantalla>
 
@@ -214,7 +220,7 @@ export default function Personal() {
       )}
 
       <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-        El costo de personal de cada examen suma <strong>personal directo</strong> (por minutos) y <strong>honorarios fijos</strong> (por examen). Los administrativos no se asignan por minutos: su nómina se suma al costo fijo de la sede seleccionada. Las horas globales de directos son <strong>{horasDirectos} horas/mes</strong>.
+        El costo de personal de cada examen suma <strong>personal directo</strong> (por minutos) y <strong>honorarios fijos</strong> (por examen). Los administrativos no se asignan por minutos: su nómina se distribuye por volumen entre todas las sedes. Las horas globales de directos son <strong>{horasDirectos} horas/mes</strong>.
       </div>
 
       {esAdministrador && (
@@ -262,6 +268,12 @@ export default function Personal() {
                 ))}
               </select>
             </label>
+          )}
+
+          {metodoNuevo === 'nomina_distribuida' && (
+            <div className="flex items-end rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-800 md:col-span-3 xl:col-span-3">
+              La nómina de este rol se distribuye por volumen entre todas las sedes. No requiere sede.
+            </div>
           )}
 
           {metodoNuevo === 'fijo_examen' ? (
@@ -313,7 +325,9 @@ export default function Personal() {
             {personal.map((rol) => {
               const metodo = metodoDe(rol) || 'minutos';
               const esHonorario = metodo === 'fijo_examen';
-              const esAdmin = metodo === 'nomina_sede';
+              const esAdmin = esMetodoAdministrativo(metodo);
+              const esAdminAsignado = metodo === 'nomina_sede';
+              const esAdminDistribuido = metodo === 'nomina_distribuida';
               const opcionesCategoria = categorias.some((categoria) => categoria.id === rol.categoria_id) || !rol.categoria_id
                 ? categorias
                 : [
@@ -345,7 +359,7 @@ export default function Personal() {
                     </select>
                   </td>
                   <td className="p-3">
-                    {esAdmin ? (
+                    {esAdminAsignado ? (
                       <select
                         aria-label={`Sede de ${rol.cargo || rol.id}`}
                         title="Sede a la que se suma la nómina administrativa."
@@ -359,6 +373,8 @@ export default function Personal() {
                           <option key={sede.id} value={sede.id}>{sede.nombre}</option>
                         ))}
                       </select>
+                    ) : esAdminDistribuido ? (
+                      <span className="text-xs font-medium text-sky-700">Todas (por volumen)</span>
                     ) : (
                       <span className="text-slate-400">—</span>
                     )}
@@ -398,7 +414,11 @@ export default function Personal() {
                         {esAdmin ? (
                           <>
                             <div className="font-medium text-slate-800">{formatearMoneda(rol.costo_mensual)} / mes</div>
-                            <div className="text-[10px] text-slate-400">Se suma a la nómina administrativa de la sede</div>
+                            <div className="text-[10px] text-slate-400">
+                              {esAdminDistribuido
+                                ? 'Se distribuye por volumen entre todas las sedes'
+                                : 'Se suma a la nómina administrativa de la sede'}
+                            </div>
                           </>
                         ) : (
                           <>

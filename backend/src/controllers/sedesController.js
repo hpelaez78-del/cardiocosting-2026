@@ -3,6 +3,7 @@ const { responderError } = require('../utils/httpErrors');
 const { validarTexto, validarNumero, validarIdNumerico } = require('../utils/validators');
 const { obtenerRubrosCostos } = require('../services/catalogosService');
 const { construirCostosFijosPorRubro } = require('../services/costosFijosService');
+const { obtenerNominaAdministrativaPorSede } = require('../services/nominaAdminService');
 
 const SELECT_SEDE = `
   id,
@@ -69,7 +70,7 @@ const createSede = async (req, res) => {
 
 // El total fijo de cada sede incluye los cuatro costos base, los costos
 // adicionales clasificados por rubro y la nómina administrativa del personal
-// con categoría Administrativos asignada a la sede.
+// con categoría Administrativos, distribuida por volumen entre las sedes.
 const getSedes = async (req, res) => {
   try {
     const result = await pool.query(`
@@ -136,16 +137,41 @@ const getSedes = async (req, res) => {
     `);
 
     const rubros = await obtenerRubrosCostos();
-    const sedes = result.rows.map((sede) => ({
-      ...sede,
-      costos_fijos_por_rubro: construirCostosFijosPorRubro({
-        sede,
-        adicionales: Array.isArray(sede.costos_adicionales)
-          ? sede.costos_adicionales
-          : [],
-        rubros,
-      }),
-    }));
+    const nomina = await obtenerNominaAdministrativaPorSede(pool);
+    const sedes = result.rows.map((sede) => {
+      const nominaSede = nomina.porSede.get(String(sede.id)) || {
+        asignada: 0,
+        distribuida: 0,
+        total: 0,
+      };
+      const adminBase = Number(sede.admin) || 0;
+      const totalCostosFijos =
+        (Number(sede.arriendo) || 0) +
+        (Number(sede.servicios) || 0) +
+        adminBase +
+        (Number(sede.mtto) || 0) +
+        (Number(sede.otros_costos_fijos) || 0) +
+        nominaSede.total;
+      const sedeConNomina = {
+        ...sede,
+        nomina_admin_personal: nominaSede.total,
+        nomina_admin_asignada: nominaSede.asignada,
+        nomina_admin_distribuida: nominaSede.distribuida,
+        admin_total: adminBase + nominaSede.total,
+        total_costos_fijos: totalCostosFijos,
+      };
+
+      return {
+        ...sedeConNomina,
+        costos_fijos_por_rubro: construirCostosFijosPorRubro({
+          sede: sedeConNomina,
+          adicionales: Array.isArray(sede.costos_adicionales)
+            ? sede.costos_adicionales
+            : [],
+          rubros,
+        }),
+      };
+    });
 
     return res.json(sedes);
   } catch (error) {

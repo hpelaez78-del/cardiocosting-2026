@@ -67,7 +67,7 @@ const normalizarTipoVinculacion = (tipo) =>
 
 const normalizarMetodoCosto = (info = {}) => {
   const metodo = String(info.metodo_costo || '').trim().toLowerCase();
-  if (['minutos', 'fijo_examen', 'nomina_sede'].includes(metodo)) {
+  if (['minutos', 'fijo_examen', 'nomina_sede', 'nomina_distribuida'].includes(metodo)) {
     return metodo;
   }
 
@@ -78,7 +78,7 @@ const normalizarMetodoCosto = (info = {}) => {
 
 const tipoDesdeMetodo = (metodo) => {
   if (metodo === 'fijo_examen') return 'honorarios';
-  if (metodo === 'nomina_sede') return 'administrativo';
+  if (metodo === 'nomina_sede' || metodo === 'nomina_distribuida') return 'administrativo';
   return 'directo';
 };
 

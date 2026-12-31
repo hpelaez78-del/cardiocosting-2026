@@ -23,7 +23,7 @@ Sin embargo, **no está lista para reemplazar el modelo de costos actual de la a
 
 **Recomendación:** no implementar todavía el Step-Down/TDABC completo. Sí implementar ahora las bases coherentes con la política y con la solicitud realizada: horas mensuales globales de 182 para directos, categorías de personal configurables y clasificación de costos por rubro. El modelo de capacidad, los pools y el P&L por sede deben quedar para una segunda fase, con datos reales.
 
-**Estado de implementación (fase 1):** implementado el 30 de diciembre de 2026. Se agregaron el parámetro global de 182 horas, las categorías configurables (Directos, Honorarios y Administrativos), el catálogo de rubros, la clasificación obligatoria de costos adicionales, el detalle por rubro en el Evaluador y el formato colombiano de valores. La nómina del personal administrativo se suma a la nómina administrativa de la sede seleccionada. No se reemplazó el modelo de costeo por CCR/TDABC ni se implementó la asignación Step-Down.
+**Estado de implementación (fase 1):** implementado el 30 de diciembre de 2026. Se agregaron el parámetro global de 182 horas, las categorías configurables (Directos, Honorarios y Administrativos), el catálogo de rubros, la clasificación obligatoria de costos adicionales, el detalle por rubro en el Evaluador y el formato colombiano de valores. La nómina del personal administrativo se distribuye por volumen entre todas las sedes; la nómina admin base manual quedó en $0. No se reemplazó el modelo de costeo por CCR/TDABC ni se implementó la asignación Step-Down.
 
 ## 2. Puntos coherentes de la propuesta
 

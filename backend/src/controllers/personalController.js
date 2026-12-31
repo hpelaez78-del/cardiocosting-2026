@@ -33,7 +33,11 @@ const TIPO_VINCULACION_POR_METODO = {
   minutos: 'directo',
   fijo_examen: 'honorarios',
   nomina_sede: 'administrativo',
+  nomina_distribuida: 'administrativo',
 };
+
+const esMetodoAdministrativo = (metodo) =>
+  metodo === 'nomina_sede' || metodo === 'nomina_distribuida';
 
 const agregarCostos = (roles, formulas, horasDirectos) =>
   roles.map((rol) => {
@@ -51,7 +55,7 @@ const agregarCostos = (roles, formulas, horasDirectos) =>
       };
     }
 
-    if (metodo === 'nomina_sede') {
+    if (esMetodoAdministrativo(metodo)) {
       return {
         ...rol,
         costo_minuto: null,
@@ -115,7 +119,7 @@ const createPersonal = async (req, res) => {
     const categoria = await leerCategoria(body.categoria_id);
     const metodo = categoria.metodo_costo;
     const esFijo = metodo === 'fijo_examen';
-    const esAdmin = metodo === 'nomina_sede';
+    const esAdminAsignado = metodo === 'nomina_sede';
 
     const sueldoBase = esFijo
       ? 0
@@ -132,7 +136,7 @@ const createPersonal = async (req, res) => {
           defecto: 52,
           max: 100,
         });
-    const sedeId = esAdmin ? await validarSede(body.sede_id) : null;
+    const sedeId = esAdminAsignado ? await validarSede(body.sede_id) : null;
     const horasDirectos = await obtenerHorasMesDirectos();
     const horasMes = metodo === 'minutos' ? horasDirectos : 0;
 
@@ -212,7 +216,7 @@ const updatePersonal = async (req, res) => {
     });
     const metodo = categoria.metodo_costo;
     const esFijo = metodo === 'fijo_examen';
-    const esAdmin = metodo === 'nomina_sede';
+    const esAdminAsignado = metodo === 'nomina_sede';
 
     const sueldoBase = esFijo
       ? 0
@@ -223,7 +227,7 @@ const updatePersonal = async (req, res) => {
           campo: 'El porcentaje de provisiones',
           max: 100,
         });
-    const sedeId = esAdmin ? await validarSede(body.sede_id) : null;
+    const sedeId = esAdminAsignado ? await validarSede(body.sede_id) : null;
     const horasDirectos = await obtenerHorasMesDirectos();
     const horasMes = metodo === 'minutos' ? horasDirectos : 0;
 

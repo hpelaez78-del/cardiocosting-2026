@@ -119,7 +119,6 @@ export default function Sedes() {
       nombre: sede.nombre || '',
       arriendo: Number(sede.arriendo) || 0,
       servicios: Number(sede.servicios) || 0,
-      admin: Number(sede.admin) || 0,
       mtto: Number(sede.mtto) || 0,
     });
     setEdicionError('');
@@ -148,7 +147,7 @@ export default function Sedes() {
         nombre: formEdicion.nombre,
         arriendo: Number(formEdicion.arriendo) || 0,
         servicios: Number(formEdicion.servicios) || 0,
-        admin: Number(formEdicion.admin) || 0,
+        admin: 0,
         mtto: Number(formEdicion.mtto) || 0,
       });
 
@@ -217,6 +216,8 @@ export default function Sedes() {
       adicionales,
       base,
       personalAdmin,
+      personalDistribuido: Number(sede.nomina_admin_distribuida) || 0,
+      personalAsignado: Number(sede.nomina_admin_asignada) || 0,
       totales,
       otrosAdicionales,
       totalFijos,
@@ -233,6 +234,23 @@ export default function Sedes() {
       partes.push(`Adic. ${formatearMoneda(adicional)}`);
     }
     return partes.join(' + ');
+  };
+
+  const partesNominaAdministrativa = (resumen) => {
+    const partes = [];
+    if (resumen.personalDistribuido > 0) {
+      partes.push(`Distribuida ${formatearMoneda(resumen.personalDistribuido)}`);
+    }
+    if (resumen.personalAsignado > 0) {
+      partes.push(`Asignada ${formatearMoneda(resumen.personalAsignado)}`);
+    }
+    if (resumen.base.nomina_administrativa > 0) {
+      partes.push(`Base ${formatearMoneda(resumen.base.nomina_administrativa)}`);
+    }
+    if (Number(resumen.adicionales.nomina_administrativa) > 0) {
+      partes.push(`Adic. ${formatearMoneda(resumen.adicionales.nomina_administrativa)}`);
+    }
+    return partes.length ? partes.join(' + ') : 'Sin nómina administrativa';
   };
 
   const updateCostoField = (sedeId, costoId, field, value) => {
@@ -389,7 +407,7 @@ export default function Sedes() {
           <li><strong>Nombre:</strong> es el nombre visible en selectores, reportes y simulaciones.</li>
           <li><strong>Arrendamiento:</strong> valor mensual del alquiler de la sede.</li>
           <li><strong>Servicios públicos:</strong> servicios públicos y otros gastos recurrentes de operación.</li>
-          <li><strong>Nómina administrativa base:</strong> costo mensual de administración capturado manualmente. La nómina del personal con categoría <strong>Administrativos</strong> en Personal se suma a este valor.</li>
+          <li><strong>Nómina administrativa:</strong> se calcula con los salarios del personal con categoría <strong>Administrativos</strong> en Personal y se distribuye por volumen entre todas las sedes. La nómina admin base manual fue reemplazada y quedó en $0.</li>
           <li><strong>Mantenimiento:</strong> mantenimiento, reparaciones y otros costos fijos.</li>
           <li><strong>Volumen inicial:</strong> volumen mensual esperado al crear la sede; después se ajusta por examen en Volúmenes.</li>
           <li><strong>Costos adicionales:</strong> se agregan al final de la página. Cada uno debe clasificarse en un rubro; los de Arrendamiento, Servicios públicos, Nómina administrativa o Mantenimiento se suman en la columna principal correspondiente, y los demás se agrupan en Adicionales.</li>
@@ -398,7 +416,7 @@ export default function Sedes() {
           <li><strong>Valores:</strong> los importes se muestran con separador de miles (punto) y decimales con coma. Al entrar al campo puedes escribir el número sin formato.</li>
         </ul>
         <p>
-          Cada columna principal muestra el total del rubro: costo base + adicionales del mismo rubro. Para editar el nombre o los costos base de una sede, pulsa <strong>Editar</strong>; los costos adicionales se administran en <strong>Costos adicionales por sede</strong>, al final de la página. La nómina administrativa del personal de la sede se suma automáticamente. Los cambios quedan registrados en Auditoría.
+          Cada columna principal muestra el total del rubro: costo base + adicionales del mismo rubro. Para editar el nombre o los costos base de una sede, pulsa <strong>Editar</strong>; los costos adicionales se administran en <strong>Costos adicionales por sede</strong>, al final de la página. La nómina administrativa se distribuye por volumen entre todas las sedes. Los cambios quedan registrados en Auditoría.
         </p>
       </AyudaPantalla>
 
@@ -434,12 +452,12 @@ export default function Sedes() {
       )}
 
       {esAdministrador && (
-        <form onSubmit={handleCreate} className="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4 xl:grid-cols-8">
+        <form onSubmit={handleCreate} className="mb-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4 xl:grid-cols-7">
           <input value={newSede.id} onChange={(event) => setNewSede({ ...newSede, id: event.target.value })} placeholder="ID" aria-label="ID de la sede" title="Identificador único de la sede; no se cambia después de crearla." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" required />
           <input value={newSede.nombre} onChange={(event) => setNewSede({ ...newSede, nombre: event.target.value })} placeholder="Nombre sede" aria-label="Nombre de la sede" title="Nombre visible de la sede en toda la aplicación." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 md:col-span-2 xl:col-span-1" required />
           <MonedaInput value={newSede.arriendo} onChange={(valor) => setNewSede({ ...newSede, arriendo: valor })} placeholder="Arrendamiento" aria-label="Arrendamiento mensual" title="Alquiler mensual de la sede." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <MonedaInput value={newSede.servicios} onChange={(valor) => setNewSede({ ...newSede, servicios: valor })} placeholder="Servicios públicos" aria-label="Servicios públicos" title="Servicios públicos y gastos recurrentes de operación." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
-          <MonedaInput value={newSede.admin} onChange={(valor) => setNewSede({ ...newSede, admin: valor })} placeholder="Nómina admin base" aria-label="Nómina administrativa base" title="Costo mensual de la nómina administrativa base de la sede." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
+
           <MonedaInput value={newSede.mtto} onChange={(valor) => setNewSede({ ...newSede, mtto: valor })} placeholder="Mantenimiento" aria-label="Mantenimiento y otros" title="Mantenimiento, reparaciones y otros costos fijos." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <input type="number" min="1" step="1" value={newSede.volumen} onChange={(event) => setNewSede({ ...newSede, volumen: event.target.value })} placeholder="Volumen" aria-label="Volumen mensual esperado" title="Volumen mensual esperado; luego se ajusta por examen en Volúmenes." className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-800" />
           <button type="submit" disabled={creating} className="rounded bg-lime-600 px-3 py-2 font-medium text-white disabled:opacity-60">
@@ -494,11 +512,7 @@ export default function Sedes() {
                     <td className="p-3">
                       <div className="font-semibold text-slate-900">{formatearMoneda(resumen.totales.nomina_administrativa)}</div>
                       <div className="mt-1 text-[10px] leading-4 text-slate-400">
-                        {partesBase(
-                          resumen.base.nomina_administrativa,
-                          resumen.adicionales.nomina_administrativa,
-                          [resumen.personalAdmin]
-                        )}
+                        {partesNominaAdministrativa(resumen)}
                       </div>
                     </td>
                     <td className="p-3">
@@ -574,13 +588,16 @@ export default function Sedes() {
         <p>
           Los costos base se editan con <strong>Editar</strong>; los costos adicionales se administran en la sección inferior.
         </p>
+        <p>
+          La <strong>Nómina administrativa</strong> se calcula con los salarios de Personal y se distribuye por volumen entre todas las sedes. La nómina admin base manual quedó en $0.
+        </p>
         {totalNominaAdminPersonal === 0 ? (
           <p>
-            No hay roles clasificados como <strong>Administrativos</strong>; por eso la nómina administrativa solo muestra el valor base. Para sumar personal administrativo, clasifícalo en <Link to="/personal" className="font-semibold text-sky-700 underline">Personal</Link> y asígnale una sede.
+            No hay roles clasificados como <strong>Administrativos</strong>; por eso la nómina administrativa está en $0. Para incluirla, clasifícalos en <Link to="/personal" className="font-semibold text-sky-700 underline">Personal</Link>.
           </p>
         ) : (
           <p>
-            La nómina administrativa del personal clasificado como Administrativo ya está sumada en Total fijos.
+            La nómina administrativa del personal clasificado como Administrativo se distribuye por volumen y ya está sumada en Total fijos.
           </p>
         )}
       </div>
@@ -773,9 +790,12 @@ export default function Sedes() {
                 Total adicional: <strong className="text-slate-800">{formatearMoneda(sedeCostos.otros_costos_fijos)}</strong>
               </span>
               <span className="text-slate-500">
-                Nómina administrativa: {formatearMoneda(sedeCostos.admin)} base
-                {Number(sedeCostos.nomina_admin_personal) > 0 && (
-                  <> + {formatearMoneda(sedeCostos.nomina_admin_personal)} Personal</>
+                Nómina administrativa: {formatearMoneda(sedeCostos.nomina_admin_distribuida || 0)} distribuida
+                {Number(sedeCostos.nomina_admin_asignada) > 0 && (
+                  <> + {formatearMoneda(sedeCostos.nomina_admin_asignada)} asignada</>
+                )}
+                {Number(sedeCostos.admin) > 0 && (
+                  <> + {formatearMoneda(sedeCostos.admin)} base</>
                 )}
                 {' '}= <strong className="text-slate-800">{formatearMoneda(sedeCostos.admin_total)}</strong>
               </span>

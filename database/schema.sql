@@ -115,7 +115,7 @@ CREATE TABLE categorias_personal (
     id VARCHAR(50) PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL UNIQUE,
     metodo_costo VARCHAR(30) NOT NULL
-        CHECK (metodo_costo IN ('minutos', 'fijo_examen', 'nomina_sede')),
+        CHECK (metodo_costo IN ('minutos', 'fijo_examen', 'nomina_sede', 'nomina_distribuida')),
     activo BOOLEAN NOT NULL DEFAULT TRUE,
     es_sistema BOOLEAN NOT NULL DEFAULT FALSE,
     orden INT NOT NULL DEFAULT 0,

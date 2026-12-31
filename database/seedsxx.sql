@@ -71,7 +71,7 @@ ON CONFLICT (clave) DO NOTHING;
 INSERT INTO categorias_personal (id, nombre, metodo_costo, activo, es_sistema, orden) VALUES
 ('directos', 'Directos', 'minutos', TRUE, TRUE, 1),
 ('honorarios', 'Honorarios', 'fijo_examen', TRUE, TRUE, 2),
-('administrativos', 'Administrativos', 'nomina_sede', TRUE, TRUE, 3)
+('administrativos', 'Administrativos', 'nomina_distribuida', TRUE, TRUE, 3)
 ON CONFLICT (id) DO NOTHING;
 
 -- Rubros de costos.
@@ -130,10 +130,10 @@ ON CONFLICT DO NOTHING;
 
 -- Carga de Sedes
 INSERT INTO sedes (id, nombre, arriendo_mensual, servicios_publicos, nomina_admin, mantenimiento_otros, volumen_mensual_esperado) VALUES
-('ibague', 'Ibagué (Principal)', 12800000, 4200000, 26483678, 4905436, 2500),
-('espinal', 'Espinal', 2500000, 850000, 14300675, 2500000, 600),
-('honda', 'Honda', 1800000, 600000, 13004419, 1500000, 400),
-('girardot', 'Girardot', 1500000, 500000, 3630623, 1000000, 258)
+('ibague', 'Ibagué (Principal)', 12800000, 4200000, 0, 4905436, 2500),
+('espinal', 'Espinal', 2500000, 850000, 0, 2500000, 600),
+('honda', 'Honda', 1800000, 600000, 0, 1500000, 400),
+('girardot', 'Girardot', 1500000, 500000, 0, 1000000, 258)
 ON CONFLICT (id) DO NOTHING;
 
 -- Carga de Personal y Provisiones de Ley

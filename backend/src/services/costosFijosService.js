@@ -19,8 +19,8 @@ const ORDEN_GRUPOS = [
  *
  * Los cuatro costos base de la sede se mapean a rubros del sistema y los
  * costos adicionales usan el rubro que el usuario seleccionó al crearlos.
- * La nómina administrativa del personal de la sede se suma al rubro
- * "Nómina administrativa".
+ * La nómina administrativa del personal (distribuida por volumen) se suma al
+ * rubro "Nómina administrativa".
  */
 const construirCostosFijosPorRubro = ({
   sede = {},

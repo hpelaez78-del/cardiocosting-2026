@@ -109,7 +109,11 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', service: 'cardiocosting-backend' });
+  res.json({
+    status: 'ok',
+    service: 'cardiocosting-backend',
+    version: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'local',
+  });
 });
 
 // Montaje de rutas (v1). No se mantiene el alias legacy /api.

@@ -17,6 +17,12 @@ const nuevaSedeVacia = () => ({
   volumen: 1,
 });
 
+// El registro histórico de Girardot se creó con id "chaparral". La migración
+// 009 lo normaliza; mientras el backend lo aplica, mostramos el id correcto.
+const IDS_SEDE_VISIBLES = {
+  chaparral: 'girardot',
+};
+
 export default function Sedes() {
   const [sedes, setSedes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -371,7 +377,7 @@ export default function Sedes() {
                     <span className="font-semibold text-slate-900">{sede.nombre}</span>
                   )}
                   <div className="mt-1 text-[10px] font-normal uppercase tracking-[0.12em] text-slate-400">
-                    ID: {sede.id}
+                    ID: {IDS_SEDE_VISIBLES[String(sede.id || '').toLowerCase()] || sede.id}
                   </div>
                 </td>
                 <td className="p-3"><MonedaInput aria-label={`Arriendo de ${sede.nombre}`} title="Alquiler mensual de la sede." disabled={!esAdministrador} value={sede.arriendo ?? 0} onChange={(valor) => updateField(sede.id, 'arriendo', valor)} className="w-32 rounded border border-slate-200 bg-slate-50 p-2 text-slate-800 disabled:cursor-not-allowed disabled:opacity-60" /></td>

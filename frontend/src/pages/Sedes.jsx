@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import AyudaPantalla from '../components/AyudaPantalla';
 import MonedaInput from '../components/MonedaInput';
 import DetalleAdicionalesSede from '../components/sedes/DetalleAdicionalesSede';
+import DetalleNominaSedeModal from '../components/sedes/DetalleNominaSedeModal';
 import EditarSedeModal from '../components/sedes/EditarSedeModal';
 import api from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
@@ -41,6 +42,10 @@ export default function Sedes() {
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
   const [edicionError, setEdicionError] = useState('');
   const [detalleSedeId, setDetalleSedeId] = useState(null);
+  const [nominaSede, setNominaSede] = useState(null);
+  const [nominaDetalle, setNominaDetalle] = useState(null);
+  const [nominaLoading, setNominaLoading] = useState(false);
+  const [nominaError, setNominaError] = useState('');
   const [newSede, setNewSede] = useState(nuevaSedeVacia);
   const [creating, setCreating] = useState(false);
   const [sedeCostosId, setSedeCostosId] = useState('');
@@ -163,6 +168,33 @@ export default function Sedes() {
 
   const toggleDetalleSede = (sedeId) => {
     setDetalleSedeId((actual) => (actual === sedeId ? null : sedeId));
+  };
+
+  const abrirDetalleNomina = async (sede) => {
+    setNominaSede(sede);
+    setNominaDetalle(null);
+    setNominaError('');
+    setNominaLoading(true);
+
+    try {
+      const res = await api.get(
+        `/sedes/${encodeURIComponent(sede.id)}/nomina-administrativa`
+      );
+      setNominaDetalle(res.data);
+    } catch (err) {
+      setNominaError(
+        err?.response?.data?.error || 'No se pudo cargar el detalle de la nómina.'
+      );
+    } finally {
+      setNominaLoading(false);
+    }
+  };
+
+  const cerrarDetalleNomina = () => {
+    setNominaSede(null);
+    setNominaDetalle(null);
+    setNominaError('');
+    setNominaLoading(false);
   };
 
   const sedeCostos = sedes.find((sede) => sede.id === sedeCostosId) || sedes[0] || null;
@@ -514,6 +546,15 @@ export default function Sedes() {
                       <div className="mt-1 text-[10px] leading-4 text-slate-400">
                         {partesNominaAdministrativa(resumen)}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => abrirDetalleNomina(sede)}
+                        title="Ver el detalle de los cargos administrativos, el porcentaje de distribución y el valor cargado a esta sede."
+                        aria-label={`Ver detalle de nómina de ${sede.nombre}`}
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-900"
+                      >
+                        Ver nómina
+                      </button>
                     </td>
                     <td className="p-3">
                       <div className="font-semibold text-slate-900">{formatearMoneda(resumen.totales.mantenimiento)}</div>
@@ -589,7 +630,7 @@ export default function Sedes() {
           Los costos base se editan con <strong>Editar</strong>; los costos adicionales se administran en la sección inferior.
         </p>
         <p>
-          La <strong>Nómina administrativa</strong> se calcula con los salarios de Personal y se distribuye por volumen entre todas las sedes. La nómina admin base manual quedó en $0.
+          La <strong>Nómina administrativa</strong> se calcula con los salarios de Personal y se distribuye por volumen entre todas las sedes. La nómina admin base manual quedó en $0. Pulsa <strong>Ver nómina</strong> en la columna para ver cada cargo, el porcentaje de distribución y el valor cargado a la sede.
         </p>
         {totalNominaAdminPersonal === 0 ? (
           <p>
@@ -807,6 +848,14 @@ export default function Sedes() {
           </div>
         </section>
       )}
+
+      <DetalleNominaSedeModal
+        sede={nominaSede}
+        detalle={nominaDetalle}
+        loading={nominaLoading}
+        error={nominaError}
+        onClose={cerrarDetalleNomina}
+      />
 
       <EditarSedeModal
         sede={sedeEditando}

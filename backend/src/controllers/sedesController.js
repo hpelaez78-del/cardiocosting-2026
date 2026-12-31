@@ -3,7 +3,7 @@ const { responderError } = require('../utils/httpErrors');
 const { validarTexto, validarNumero, validarIdNumerico } = require('../utils/validators');
 const { obtenerRubrosCostos } = require('../services/catalogosService');
 const { construirCostosFijosPorRubro } = require('../services/costosFijosService');
-const { obtenerNominaAdministrativaPorSede } = require('../services/nominaAdminService');
+const { obtenerNominaAdministrativaPorSede, obtenerDetalleNominaAdministrativaSede } = require('../services/nominaAdminService');
 
 const SELECT_SEDE = `
   id,
@@ -214,6 +214,22 @@ const updateSede = async (req, res) => {
     });
   } catch (error) {
     return responderError(res, error, 'updateSede');
+  }
+};
+
+const getNominaAdministrativaSede = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const detalle = await obtenerDetalleNominaAdministrativaSede(pool, id);
+
+    if (!detalle) {
+      return res.status(404).json({ error: 'Sede no encontrada' });
+    }
+
+    return res.json(detalle);
+  } catch (error) {
+    return responderError(res, error, 'getNominaAdministrativaSede');
   }
 };
 
@@ -432,6 +448,7 @@ module.exports = {
   createSede,
   getSedes,
   updateSede,
+  getNominaAdministrativaSede,
   getCostosAdicionalesSede,
   createCostoAdicionalSede,
   updateCostoAdicionalSede,

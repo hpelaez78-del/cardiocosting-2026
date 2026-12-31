@@ -12,6 +12,7 @@ const {
   createSede,
   getSedes,
   updateSede,
+  getNominaAdministrativaSede,
   getCostosAdicionalesSede,
   createCostoAdicionalSede,
   updateCostoAdicionalSede,
@@ -87,6 +88,12 @@ router.get('/referencias', getReferencias);
 router.get('/sedes', verificarPermiso('sedes.ver'), getSedes);
 router.post('/sedes', verificarPermiso('sedes.editar'), createSede);
 router.put('/sedes/:id', verificarPermiso('sedes.editar'), updateSede);
+
+router.get(
+  '/sedes/:id/nomina-administrativa',
+  verificarPermiso('sedes.ver'),
+  getNominaAdministrativaSede
+);
 router.get(
   '/sedes/:id/costos-adicionales',
   verificarPermiso('sedes.ver'),

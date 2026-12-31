@@ -27,6 +27,8 @@ INSERT INTO permisos (clave, grupo, nombre, descripcion) VALUES
 ('examenes.editar', 'Exámenes', 'Editar exámenes', 'Crear, editar y eliminar exámenes y sus roles adicionales.'),
 ('insumos.ver', 'Insumos', 'Ver insumos', 'Consultar el detalle de insumos.'),
 ('insumos.editar', 'Insumos', 'Editar insumos', 'Crear, editar y eliminar insumos.'),
+('equipos.ver', 'Equipos', 'Ver equipos', 'Consultar equipos y depreciaciones.'),
+('equipos.editar', 'Equipos', 'Editar equipos', 'Crear, editar y eliminar equipos y sus asignaciones a exámenes.'),
 ('convenios.ver', 'Convenios', 'Ver convenios', 'Consultar convenios y tarifas.'),
 ('convenios.editar', 'Convenios', 'Editar convenios', 'Crear convenios y modificar tarifas.'),
 ('volumenes.ver', 'Volúmenes', 'Ver volúmenes', 'Consultar volúmenes por sede y examen.'),
@@ -120,7 +122,7 @@ FROM roles r
 CROSS JOIN permisos p
 WHERE r.nombre = 'FINANZAS'
   AND p.clave IN (
-    'sedes.ver', 'personal.ver', 'examenes.ver', 'insumos.ver',
+    'sedes.ver', 'personal.ver', 'examenes.ver', 'insumos.ver', 'equipos.ver',
     'convenios.ver', 'convenios.editar', 'volumenes.ver',
     'evaluador.ver', 'simulador.ver', 'simulador.guardar'
   )
@@ -132,7 +134,7 @@ FROM roles r
 CROSS JOIN permisos p
 WHERE r.nombre = 'COORDINADOR_SEDE'
   AND p.clave IN (
-    'sedes.ver', 'personal.ver', 'examenes.ver', 'insumos.ver',
+    'sedes.ver', 'personal.ver', 'examenes.ver', 'insumos.ver', 'equipos.ver',
     'convenios.ver', 'volumenes.ver', 'volumenes.editar',
     'evaluador.ver', 'simulador.ver'
   )

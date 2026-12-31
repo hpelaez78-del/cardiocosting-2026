@@ -119,9 +119,15 @@ const obtenerDistribucionPersonalPorSede = async (client, rolId) => {
   }
 
   const examenesRes = await client.query(`
-    SELECT id, minutos_medico, minutos_asistencial, volumen_mes_proyectado
-    FROM examenes
-    ORDER BY id ASC;
+    SELECT
+      e.id,
+      COALESCE((
+        SELECT SUM(v.volumen_mes)
+        FROM volumenes_sede_examen v
+        WHERE v.examen_id = e.id
+      ), 0) AS volumen_mes_proyectado
+    FROM examenes e
+    ORDER BY e.id ASC;
   `);
   const examenes = examenesRes.rows;
   const volumenesPorSede = new Map();
@@ -151,27 +157,14 @@ const obtenerDistribucionPersonalPorSede = async (client, rolId) => {
     rolInfo.horasMes = horasDirectos;
 
     const minutosPorExamen = new Map();
-    if (rol.id === 'medico' || rol.id === 'asistencial') {
-      for (const examen of examenes) {
-        minutosPorExamen.set(
-          String(examen.id),
-          numero(
-            rol.id === 'medico'
-              ? examen.minutos_medico
-              : examen.minutos_asistencial
-          )
-        );
-      }
-    } else {
-      const minutosRes = await client.query(
-        `SELECT examen_id, minutos
-         FROM examen_roles_minutos
-         WHERE rol_id = $1;`,
-        [rol.id]
-      );
-      for (const fila of minutosRes.rows) {
-        minutosPorExamen.set(String(fila.examen_id), numero(fila.minutos));
-      }
+    const minutosRes = await client.query(
+      `SELECT examen_id, minutos
+       FROM examen_roles_minutos
+       WHERE rol_id = $1;`,
+      [rol.id]
+    );
+    for (const fila of minutosRes.rows) {
+      minutosPorExamen.set(String(fila.examen_id), numero(fila.minutos));
     }
 
     for (const sede of sedes) {

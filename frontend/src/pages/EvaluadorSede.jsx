@@ -85,7 +85,7 @@ export default function EvaluadorSede() {
 
   return (
     <div className="max-w-7xl">
-      <AyudaPantalla titulo="Ayuda · Paso 7: Evaluador">
+      <AyudaPantalla titulo="Ayuda · Paso 8: Evaluador">
         <p>
           Compara la tarifa del convenio con el costo real de cada examen y su margen. Este es el paso previo a la simulación.
         </p>
@@ -188,7 +188,7 @@ export default function EvaluadorSede() {
 
           <div className="overflow-x-auto rounded-lg bg-white shadow">
           <div className="border-b border-slate-200 px-4 py-3 text-xs text-slate-500">
-            Convenio aplicado: <span className="font-semibold text-slate-700">{evaluacion.convenioNombre || 'Tarifa SOAT de referencia'}</span>
+            Convenio aplicado: <span className="font-semibold text-slate-700">{evaluacion.convenioNombre || 'Sin convenio'}</span>
           </div>
           <table className="w-full border-collapse text-left">
             <thead>

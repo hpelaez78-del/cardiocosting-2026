@@ -18,6 +18,7 @@ const {
 const { obtenerFormulas } = require('../services/formulaService');
 const { obtenerHorasMesDirectos } = require('../services/catalogosService');
 const { obtenerNominaAdministrativaPorSede } = require('../services/nominaAdminService');
+const { obtenerDepreciacionPorExamen } = require('../services/equiposService');
 const { responderError } = require('../utils/httpErrors');
 const { validarNumero, errorValidacion } = require('../utils/validators');
 
@@ -150,15 +151,16 @@ const simularEscenario = async (req, res) => {
         e.id,
         e.codigo_cups,
         e.nombre,
-        e.minutos_medico AS min_medico,
-        e.minutos_asistencial AS min_asis,
         i.costo_insumos_detalle AS insumos_detalle,
-        e.costo_insumos_directos AS insumos_directos,
+        0::numeric AS insumos_directos,
         CASE WHEN i.examen_id IS NULL THEN 0 ELSE 1 END AS tiene_detalle,
-        COALESCE(i.costo_insumos_detalle, e.costo_insumos_directos, 0) AS insumos,
-        e.costo_depreciacion_equipos AS cips,
-        e.tarifa_soat_referencia AS tarifa_convenio,
-        e.volumen_mes_proyectado AS vol_mes
+        COALESCE(i.costo_insumos_detalle, 0) AS insumos,
+        0::numeric AS tarifa_convenio,
+        COALESCE((
+          SELECT SUM(v.volumen_mes)
+          FROM volumenes_sede_examen v
+          WHERE v.examen_id = e.id
+        ), 0) AS vol_mes
       FROM examenes e
       LEFT JOIN (
         SELECT examen_id, SUM(cantidad * valor_unitario) AS costo_insumos_detalle
@@ -172,11 +174,15 @@ const simularEscenario = async (req, res) => {
     const examenesConPesos = construirPesosVolumen(examenesRes.rows, explicitos);
     const minutosRolesMap = await obtenerMapaMinutosRoles(pool);
     const honorariosMap = await obtenerMapaHonorarios(pool);
+    const depreciacionMap = await obtenerDepreciacionPorExamen(pool);
 
     const examenesConVolumen = distribuirVolumenSedeEntero(
       examenesConPesos,
       sedeSimulada.volumen
-    );
+    ).map((examen) => ({
+      ...examen,
+      cips: Number(depreciacionMap[String(examen.id)]) || 0,
+    }));
 
     const totalVolumen = examenesConVolumen.reduce(
       (suma, examen) => suma + (Number(examen.vol_mes) || 0),
@@ -201,25 +207,17 @@ const simularEscenario = async (req, res) => {
 
       const examenAjustado = {
         ...examen,
-        min_medico: ajustarNumero(ajusteExamen.min_medico, Number(examen.min_medico), `${examen.id}: minutos médicos`),
-        min_asis: ajustarNumero(ajusteExamen.min_asis, Number(examen.min_asis), `${examen.id}: minutos asistenciales`),
         insumos: ajustarNumero(ajusteExamen.insumos, Number(examen.insumos), `${examen.id}: insumos`),
         cips: ajustarNumero(ajusteExamen.cips, Number(examen.cips), `${examen.id}: depreciación`),
         vol_mes: ajustarNumero(ajusteExamen.vol_mes, Number(examen.vol_mes), `${examen.id}: volumen`),
         tarifa_convenio: ajustarNumero(
           ajusteExamen.tarifa_convenio,
-          Number(
-            tarifaConvenioMap[String(examen.id)] ??
-              examen.tarifa_convenio ??
-              examen.tarifa_soat_referencia ??
-              0
-          ),
+          Number(tarifaConvenioMap[String(examen.id)] ?? 0),
           `${examen.id}: tarifa`
         ),
       };
 
       const detalle = construirDetallePersonal({
-        examen: examenAjustado,
         rolesMap,
         rolesInfo,
         minutosRoles: minutosRolesMap.get(String(examen.id)),

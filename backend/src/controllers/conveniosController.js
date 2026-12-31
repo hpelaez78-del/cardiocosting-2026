@@ -89,7 +89,7 @@ const obtenerTarifasPorConvenio = async (req, res) => {
          e.id AS examen_id,
          e.codigo_cups,
          e.nombre AS examen,
-         COALESCE(tc.tarifa_acordada, e.tarifa_soat_referencia, 0) AS tarifa_acordada
+         COALESCE(tc.tarifa_acordada, 0) AS tarifa_acordada
        FROM examenes e
        LEFT JOIN tarifas_convenios tc
          ON tc.examen_id = e.id AND tc.convenio_id = $1

@@ -4,14 +4,31 @@
  */
 
 /**
- * Inserta como tarifa inicial la tarifa SOAT de referencia para los exámenes
- * que todavía no tengan fila en el convenio indicado.
+ * Completa las tarifas faltantes de un convenio.
+ * - Para General: usa la tarifa SOAT de referencia histórica del examen.
+ * - Para los demás: copia la tarifa actual de General; si no existe, inicia en 0.
+ * Exámenes ya no edita estas referencias: la administración de tarifas vive en Convenios.
  */
 const insertarTarifasReferencia = async (client, convenioId) => {
   const result = await client.query(
     `INSERT INTO tarifas_convenios (convenio_id, examen_id, tarifa_acordada)
-     SELECT $1, e.id, COALESCE(e.tarifa_soat_referencia, 0)
+     SELECT
+       $1,
+       e.id,
+       CASE
+         WHEN LOWER(TRIM(c_target.nombre_eps)) = LOWER('General')
+           THEN COALESCE(e.tarifa_soat_referencia, 0)
+         ELSE COALESCE((
+           SELECT tc_referencia.tarifa_acordada
+           FROM tarifas_convenios tc_referencia
+           JOIN convenios c_referencia ON c_referencia.id = tc_referencia.convenio_id
+           WHERE LOWER(TRIM(c_referencia.nombre_eps)) = LOWER('General')
+             AND tc_referencia.examen_id = e.id
+           LIMIT 1
+         ), 0)
+       END
      FROM examenes e
+     JOIN convenios c_target ON c_target.id = $1
      WHERE NOT EXISTS (
        SELECT 1
        FROM tarifas_convenios tc

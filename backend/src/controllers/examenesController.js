@@ -5,23 +5,15 @@ const {
   validarTextoOpcional,
   validarNumero,
 } = require('../utils/validators');
+const { obtenerDepreciacionPorExamen } = require('../services/equiposService');
 
 const CAMPOS_EXAMEN = `
   id,
   codigo_cups,
-  nombre,
-  minutos_medico,
-  minutos_asistencial,
-  costo_insumos_directos,
-  costo_depreciacion_equipos,
-  tarifa_soat_referencia,
-  volumen_mes_proyectado
+  nombre
 `;
 
-const leerDatosExamen = (
-  body,
-  { incluirId = true, numericosOpcionales = false } = {}
-) => {
+const leerDatosExamen = (body, { incluirId = true } = {}) => {
   const datos = {};
 
   if (incluirId) {
@@ -35,88 +27,76 @@ const leerDatosExamen = (
     max: 20,
   });
 
-  datos.minutos_medico = validarNumero(body.minutos_medico, {
-    campo: 'Los minutos médicos',
-    opcional: numericosOpcionales,
-    defecto: 0,
-    max: 100_000,
-  });
-  datos.minutos_asistencial = validarNumero(body.minutos_asistencial, {
-    campo: 'Los minutos asistenciales',
-    opcional: numericosOpcionales,
-    defecto: 0,
-    max: 100_000,
-  });
-  datos.costo_insumos_directos = validarNumero(body.costo_insumos_directos, {
-    campo: 'El costo de insumos directos',
-    opcional: numericosOpcionales,
-    defecto: 0,
-  });
-  datos.costo_depreciacion_equipos = validarNumero(body.costo_depreciacion_equipos, {
-    campo: 'El costo de depreciación de equipos',
-    opcional: numericosOpcionales,
-    defecto: 0,
-  });
-  datos.tarifa_soat_referencia = validarNumero(body.tarifa_soat_referencia, {
-    campo: 'La tarifa SOAT de referencia',
-    opcional: numericosOpcionales,
-    defecto: 0,
-  });
-  datos.volumen_mes_proyectado = validarNumero(body.volumen_mes_proyectado, {
-    campo: 'El volumen mensual proyectado',
-    opcional: numericosOpcionales,
-    defecto: 0,
-    min: 0,
-    max: 1_000_000_000,
-    entero: true,
-  });
-
   return datos;
 };
 
 const getExamenes = async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT
-        e.id,
-        e.codigo_cups,
-        e.nombre,
-        e.minutos_medico,
-        e.minutos_asistencial,
-        e.costo_insumos_directos,
-        e.costo_depreciacion_equipos,
-        e.tarifa_soat_referencia,
-        e.volumen_mes_proyectado,
-        COALESCE((
-          SELECT json_agg(
-            json_build_object('rol_id', erm.rol_id, 'minutos', erm.minutos)
-            ORDER BY erm.rol_id
-          )
-          FROM examen_roles_minutos erm
-          JOIN personal_cargos pc ON pc.id = erm.rol_id
-          JOIN categorias_personal cp ON cp.id = pc.categoria_id
-          WHERE erm.examen_id = e.id
-            AND LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
-            AND cp.metodo_costo = 'minutos'
-            AND erm.minutos > 0
-        ), '[]'::json) AS roles,
-        COALESCE((
-          SELECT json_agg(
-            json_build_object('rol_id', eh.rol_id, 'costo_fijo', eh.costo_fijo)
-            ORDER BY eh.rol_id
-          )
-          FROM examen_honorarios eh
-          JOIN personal_cargos pc ON pc.id = eh.rol_id
-          JOIN categorias_personal cp ON cp.id = pc.categoria_id
-          WHERE eh.examen_id = e.id
-            AND cp.metodo_costo = 'fijo_examen'
-            AND eh.costo_fijo > 0
-        ), '[]'::json) AS honorarios
-      FROM examenes e
-      ORDER BY e.nombre ASC;
-    `);
+    const [result, depreciaciones] = await Promise.all([
+      pool.query(`
+        SELECT
+          e.id,
+          e.codigo_cups,
+          e.nombre,
+          COALESCE((
+            SELECT SUM(i.cantidad * i.valor_unitario)
+            FROM insumos_detalle i
+            WHERE i.examen_id = e.id
+          ), 0) AS insumos_costo,
+          COALESCE((
+            SELECT SUM(v.volumen_mes)
+            FROM volumenes_sede_examen v
+            WHERE v.examen_id = e.id
+          ), 0) AS volumen_global,
+          COALESCE((
+            SELECT json_agg(
+              json_build_object(
+                'convenio_id', c.id,
+                'convenio', c.nombre_eps,
+                'tarifa', t.tarifa_acordada
+              )
+              ORDER BY c.nombre_eps
+            )
+            FROM tarifas_convenios t
+            JOIN convenios c ON c.id = t.convenio_id
+            WHERE t.examen_id = e.id
+          ), '[]'::json) AS tarifas,
+          COALESCE((
+            SELECT json_agg(
+              json_build_object('rol_id', erm.rol_id, 'minutos', erm.minutos)
+              ORDER BY erm.rol_id
+            )
+            FROM examen_roles_minutos erm
+            JOIN personal_cargos pc ON pc.id = erm.rol_id
+            JOIN categorias_personal cp ON cp.id = pc.categoria_id
+            WHERE erm.examen_id = e.id
+              AND cp.metodo_costo = 'minutos'
+              AND erm.minutos > 0
+          ), '[]'::json) AS roles,
+          COALESCE((
+            SELECT json_agg(
+              json_build_object('rol_id', eh.rol_id, 'costo_fijo', eh.costo_fijo)
+              ORDER BY eh.rol_id
+            )
+            FROM examen_honorarios eh
+            JOIN personal_cargos pc ON pc.id = eh.rol_id
+            JOIN categorias_personal cp ON cp.id = pc.categoria_id
+            WHERE eh.examen_id = e.id
+              AND cp.metodo_costo = 'fijo_examen'
+              AND eh.costo_fijo > 0
+          ), '[]'::json) AS honorarios
+        FROM examenes e
+        ORDER BY e.nombre ASC;
+      `),
+      obtenerDepreciacionPorExamen(pool),
+    ]);
 
-    return res.json(result.rows);
+    const examenes = result.rows.map((examen) => ({
+      ...examen,
+      depreciacion_costo: Number(depreciaciones[examen.id]) || 0,
+    }));
+
+    return res.json(examenes);
   } catch (error) {
     return responderError(res, error, 'getExamenes');
   }
@@ -126,7 +106,7 @@ const createExamen = async (req, res) => {
   const body = req.body || {};
 
   try {
-    const datos = leerDatosExamen(body, { incluirId: true, numericosOpcionales: true });
+    const datos = leerDatosExamen(body, { incluirId: true });
 
     const client = await pool.connect();
 
@@ -134,33 +114,20 @@ const createExamen = async (req, res) => {
       await client.query('BEGIN');
 
       const result = await client.query(
-        `INSERT INTO examenes (
-           id, codigo_cups, nombre, minutos_medico, minutos_asistencial,
-           costo_insumos_directos, costo_depreciacion_equipos,
-           tarifa_soat_referencia, volumen_mes_proyectado
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        `INSERT INTO examenes (id, codigo_cups, nombre)
+         VALUES ($1, $2, $3)
          RETURNING ${CAMPOS_EXAMEN};`,
-        [
-          datos.id,
-          datos.codigo_cups,
-          datos.nombre,
-          datos.minutos_medico,
-          datos.minutos_asistencial,
-          datos.costo_insumos_directos,
-          datos.costo_depreciacion_equipos,
-          datos.tarifa_soat_referencia,
-          datos.volumen_mes_proyectado,
-        ]
+        [datos.id, datos.codigo_cups, datos.nombre]
       );
 
-      // Cada convenio parte de la tarifa SOAT de referencia; luego puede editarse.
+      // Las tarifas se administran en Convenios. Se crean en cero para que el
+      // examen aparezca en la matriz de todos los convenios.
       await client.query(
         `INSERT INTO tarifas_convenios (convenio_id, examen_id, tarifa_acordada)
-         SELECT c.id, $1, $2
+         SELECT c.id, $1, 0
          FROM convenios c
          ON CONFLICT (convenio_id, examen_id) DO NOTHING;`,
-        [datos.id, datos.tarifa_soat_referencia]
+        [datos.id]
       );
 
       await client.query('COMMIT');
@@ -185,31 +152,15 @@ const updateExamen = async (req, res) => {
   const body = req.body || {};
 
   try {
-    const datos = leerDatosExamen(body, { incluirId: false, numericosOpcionales: false });
+    const datos = leerDatosExamen(body, { incluirId: false });
 
     const result = await pool.query(
       `UPDATE examenes
        SET codigo_cups = $1,
-           nombre = $2,
-           minutos_medico = $3,
-           minutos_asistencial = $4,
-           costo_insumos_directos = $5,
-           costo_depreciacion_equipos = $6,
-           tarifa_soat_referencia = $7,
-           volumen_mes_proyectado = $8
-       WHERE id = $9
+           nombre = $2
+       WHERE id = $3
        RETURNING ${CAMPOS_EXAMEN};`,
-      [
-        datos.codigo_cups,
-        datos.nombre,
-        datos.minutos_medico,
-        datos.minutos_asistencial,
-        datos.costo_insumos_directos,
-        datos.costo_depreciacion_equipos,
-        datos.tarifa_soat_referencia,
-        datos.volumen_mes_proyectado,
-        id,
-      ]
+      [datos.codigo_cups, datos.nombre, id]
     );
 
     if (result.rowCount === 0) {
@@ -288,7 +239,6 @@ const obtenerRolesExamen = async (req, res) => {
        JOIN personal_cargos pc ON pc.id = erm.rol_id
        JOIN categorias_personal cp ON cp.id = pc.categoria_id
        WHERE erm.examen_id = $1
-         AND LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
          AND cp.metodo_costo = 'minutos'
        ORDER BY pc.cargo ASC;`,
       [id]
@@ -344,12 +294,6 @@ const actualizarRolesExamen = async (req, res) => {
 
     if (new Set(filasHonorarios.map((fila) => fila.rolId)).size !== filasHonorarios.length) {
       return res.status(400).json({ error: 'Hay roles repetidos en el listado de honorarios.' });
-    }
-
-    if (filas.some((fila) => ['medico', 'asistencial'].includes(fila.rolId.toLowerCase()))) {
-      return res.status(400).json({
-        error: 'Los roles medico y asistencial se configuran en los minutos base del examen.',
-      });
     }
 
     const examenRes = await pool.query('SELECT id FROM examenes WHERE id = $1;', [id]);

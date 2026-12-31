@@ -12,6 +12,7 @@ import Personal from './pages/Personal';
 import Convenios from './pages/Convenios';
 import Examenes from './pages/Examenes';
 import Insumos from './pages/Insumos';
+import Equipos from './pages/Equipos';
 import Volumenes from './pages/Volumenes';
 import Simulador from './pages/Simulador';
 
@@ -73,6 +74,10 @@ export default function App() {
               <Route
                 path="insumos"
                 element={<RutaPermiso permiso="insumos.ver"><Insumos /></RutaPermiso>}
+              />
+              <Route
+                path="equipos"
+                element={<RutaPermiso permiso="equipos.ver"><Equipos /></RutaPermiso>}
               />
               <Route
                 path="volumenes"

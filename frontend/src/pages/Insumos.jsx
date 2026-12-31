@@ -153,7 +153,8 @@ export default function Insumos() {
     <div className="space-y-6">
       <AyudaPantalla titulo="Ayuda · Paso 4: Insumos">
         <p>
-          Registra los materiales detallados por examen. Este detalle reemplaza el costo de insumos directos que hayas escrito en el paso 3.
+          Registra los materiales detallados por examen. Es la única fuente del costo de insumos; Exámenes solo consulta
+          el total resultante.
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>Examen:</strong> procedimiento al que pertenece el insumo.</li>
@@ -162,7 +163,7 @@ export default function Insumos() {
           <li><strong>Valor unitario:</strong> costo de una unidad del insumo.</li>
         </ul>
         <p>
-          Si un examen tiene al menos un insumo registrado, su costo de materiales se calcula como la suma de cantidad × valor unitario y ya no se usa el costo de insumos directos del paso 3.
+          El costo de materiales de cada examen es la suma de cantidad × valor unitario de sus insumos registrados.
         </p>
       </AyudaPantalla>
 

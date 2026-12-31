@@ -426,7 +426,7 @@ export default function Sedes() {
     <div className="max-w-7xl">
       <AyudaPantalla titulo="Ayuda · Paso 1: Sedes">
         <p>
-          Registra las sedes, sus costos fijos base y los costos adicionales. El volumen se administra en el paso 6 (Volúmenes).
+          Registra las sedes, sus costos fijos base y los costos adicionales. El volumen se administra en el paso 7 (Volúmenes).
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>ID:</strong> identifica la sede en todo el sistema; no se puede cambiar después de crearla.</li>

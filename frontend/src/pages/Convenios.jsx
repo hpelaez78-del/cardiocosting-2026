@@ -113,9 +113,10 @@ export default function Convenios() {
         <h1 className="text-3xl font-bold text-slate-900">Matriz de Tarifas</h1>
       </div>
 
-      <AyudaPantalla titulo="Ayuda · Paso 5: Convenios">
+      <AyudaPantalla titulo="Ayuda · Paso 6: Convenios">
         <p>
-          Define los convenios y la tarifa acordada para cada examen. El convenio <strong>General</strong> se crea con las tarifas SOAT de referencia y sirve como base cuando no hay una tarifa negociada.
+          Define los convenios y la tarifa acordada para cada examen. Esta es la fuente de las tarifas que consulta
+          Exámenes; el convenio <strong>General</strong> sirve como referencia cuando no hay una tarifa negociada.
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>Nombre del convenio:</strong> EPS o entidad con la que se negocia; se usa para identificarlo en todo el sistema.</li>
@@ -123,7 +124,8 @@ export default function Convenios() {
           <li><strong>Tarifa acordada:</strong> valor que paga el convenio por cada examen.</li>
         </ul>
         <p>
-          Guarda cada tarifa modificada. La tarifa SOAT de referencia de Exámenes no sobrescribe estos valores. Los roles con permiso de edición de convenios pueden modificar tarifas.
+          Guarda cada tarifa modificada. Las tarifas no se editan desde Exámenes. Los roles con permiso de edición de
+          convenios pueden modificar tarifas.
         </p>
       </AyudaPantalla>
 

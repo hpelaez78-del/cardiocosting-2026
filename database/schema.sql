@@ -9,6 +9,8 @@ DROP TABLE IF EXISTS simulaciones_historial CASCADE;
 DROP TABLE IF EXISTS tarifas_convenios CASCADE;
 DROP TABLE IF EXISTS convenios CASCADE;
 DROP TABLE IF EXISTS volumenes_sede_examen CASCADE;
+DROP TABLE IF EXISTS equipos_examenes CASCADE;
+DROP TABLE IF EXISTS equipos CASCADE;
 DROP TABLE IF EXISTS examen_honorarios CASCADE;
 DROP TABLE IF EXISTS examen_roles_minutos CASCADE;
 DROP TABLE IF EXISTS insumos_detalle CASCADE;
@@ -159,6 +161,28 @@ CREATE TABLE insumos_detalle (
     cantidad NUMERIC(8,2) DEFAULT 1,
     valor_unitario NUMERIC(12,2) NOT NULL
 );
+
+-- 4b. Equipos y depreciación asignada a exámenes.
+CREATE TABLE equipos (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    costo_adquisicion NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (costo_adquisicion >= 0),
+    valor_residual NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (valor_residual >= 0),
+    vida_util_meses INT NOT NULL DEFAULT 1 CHECK (vida_util_meses > 0),
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT equipos_valor_residual_menor CHECK (valor_residual <= costo_adquisicion)
+);
+
+CREATE TABLE equipos_examenes (
+    equipo_id INT NOT NULL REFERENCES equipos(id) ON DELETE CASCADE,
+    examen_id VARCHAR(50) NOT NULL REFERENCES examenes(id) ON DELETE CASCADE,
+    porcentaje_uso NUMERIC(5,2) NOT NULL DEFAULT 100 CHECK (porcentaje_uso >= 0 AND porcentaje_uso <= 100),
+    PRIMARY KEY (equipo_id, examen_id)
+);
+
+CREATE INDEX idx_equipos_examenes_examen ON equipos_examenes(examen_id);
 
 -- 5a. Minutos de roles directos adicionales por examen (los roles medico/asistencial usan las columnas base).
 CREATE TABLE examen_roles_minutos (

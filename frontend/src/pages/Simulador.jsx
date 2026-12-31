@@ -218,7 +218,7 @@ export default function Simulador() {
 
   return (
     <div className="max-w-7xl">
-      <AyudaPantalla titulo="Ayuda · Paso 8: Simulador">
+      <AyudaPantalla titulo="Ayuda · Paso 9: Simulador">
         <p>
           Prueba escenarios de tarifa y volumen sobre una sede y un convenio. Los escenarios se pueden guardar y recuperar del historial.
         </p>

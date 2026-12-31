@@ -23,9 +23,17 @@ const obtenerVolumenesSede = async (req, res) => {
 
     const sede = sedeRes.rows[0];
     const examenesRes = await pool.query(`
-      SELECT id, codigo_cups, nombre, volumen_mes_proyectado
-      FROM examenes
-      ORDER BY nombre ASC;
+      SELECT
+        e.id,
+        e.codigo_cups,
+        e.nombre,
+        COALESCE((
+          SELECT SUM(v.volumen_mes)
+          FROM volumenes_sede_examen v
+          WHERE v.examen_id = e.id
+        ), 0) AS volumen_mes_proyectado
+      FROM examenes e
+      ORDER BY e.nombre ASC;
     `);
 
     const explicitos = await obtenerVolumenesExplicitos(pool, sede.id);

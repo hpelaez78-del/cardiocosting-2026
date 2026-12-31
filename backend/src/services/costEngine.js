@@ -27,13 +27,17 @@ const calcularCostoMinuto = (sueldoBase, provPct, horasMes, formulas = {}) => {
 };
 
 const calcularCostoExamen = (examen, rolesMap, sede, formulas = {}) => {
-  const minMedico = Number(examen.min_medico ?? examen.minutos_medico ?? 0) || 0;
-  const minAsistencial = Number(examen.min_asis ?? examen.minutos_asistencial ?? 0) || 0;
+  const minMedico = Number(examen.minutosMedico ?? examen.min_medico ?? examen.minutos_medico ?? 0) || 0;
+  const minAsistencial = Number(examen.minutosAsistencial ?? examen.min_asis ?? examen.minutos_asistencial ?? 0) || 0;
   const costoMedico = Number(rolesMap.medico) || 0;
   const costoAsistencial = Number(rolesMap.asistencial) || 0;
   const costoPersonalExtra = Number(examen.costoPersonalExtra) || 0;
-  const costoBaseMedico = minMedico * costoMedico;
-  const costoBaseAsistencial = minAsistencial * costoAsistencial;
+  const costoBaseMedico = examen.costoPersonalMedico !== undefined
+    ? Number(examen.costoPersonalMedico) || 0
+    : minMedico * costoMedico;
+  const costoBaseAsistencial = examen.costoPersonalAsistencial !== undefined
+    ? Number(examen.costoPersonalAsistencial) || 0
+    : minAsistencial * costoAsistencial;
   const costoBasePersonal = costoBaseMedico + costoBaseAsistencial;
   const tienePersonalDirecto =
     examen.costoPersonalDirecto !== undefined && examen.costoPersonalDirecto !== null;

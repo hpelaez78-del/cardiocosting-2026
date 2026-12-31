@@ -1,5 +1,5 @@
 /**
- * Obtiene los minutos de roles adicionales por examen (distintos de medico y asistencial).
+ * Obtiene los minutos de todos los roles directos por examen.
  * Devuelve un Map: examen_id -> [{ rolId, minutos }, ...].
  */
 const obtenerMapaMinutosRoles = async (client) => {
@@ -8,8 +8,7 @@ const obtenerMapaMinutosRoles = async (client) => {
     FROM examen_roles_minutos erm
     JOIN personal_cargos pc ON pc.id = erm.rol_id
     JOIN categorias_personal cp ON cp.id = pc.categoria_id
-    WHERE LOWER(erm.rol_id) NOT IN ('medico', 'asistencial')
-      AND cp.metodo_costo = 'minutos';
+    WHERE cp.metodo_costo = 'minutos';
   `);
 
   return result.rows.reduce((mapa, fila) => {
@@ -88,65 +87,18 @@ const tipoDesdeMetodo = (metodo) => {
  * - Personal por honorarios: costo fijo por examen, sin minutos.
  */
 const construirDetallePersonal = ({
-  examen,
   rolesMap = {},
   rolesInfo = {},
   minutosRoles = [],
   honorariosFijos = [],
 }) => {
   const items = [];
-  let baseDirecto = 0;
-  let extraDirecto = 0;
+  let directoTotal = 0;
   let honorariosFijosTotal = 0;
   let costoPersonalMedico = 0;
   let costoPersonalAsistencial = 0;
-
-  const baseRoles = [
-    {
-      id: 'medico',
-      minutos: Number(examen.min_medico ?? examen.minutos_medico ?? 0) || 0,
-    },
-    {
-      id: 'asistencial',
-      minutos: Number(examen.min_asis ?? examen.minutos_asistencial ?? 0) || 0,
-    },
-  ];
-
-  for (const base of baseRoles) {
-    const costoMinuto = Number(rolesMap[base.id]) || 0;
-    const costo = base.minutos * costoMinuto;
-
-    if (base.id === 'medico') {
-      costoPersonalMedico = costo;
-    } else {
-      costoPersonalAsistencial = costo;
-    }
-
-    const info = rolesInfo[base.id] || {};
-    const metodoCosto = normalizarMetodoCosto(info);
-    const tipoVinculacion = tipoDesdeMetodo(metodoCosto);
-
-    // Si el rol base es de honorarios, no se costea por minutos:
-    // su valor fijo se toma de examen_honorarios. Si es administrativo,
-    // su nómina se suma al costo fijo de la sede.
-    if (metodoCosto !== 'minutos' || base.minutos <= 0) {
-      continue;
-    }
-
-    baseDirecto += costo;
-
-    items.push({
-      rolId: base.id,
-      cargo: info.cargo || base.id,
-      categoria: info.categoria_nombre || null,
-      tipoVinculacion,
-      metodoCosto,
-      minutos: base.minutos,
-      costoMinuto,
-      costoFijo: 0,
-      costo,
-    });
-  }
+  let minutosMedico = 0;
+  let minutosAsistencial = 0;
 
   const filas = Array.isArray(minutosRoles) ? minutosRoles : [];
 
@@ -154,7 +106,7 @@ const construirDetallePersonal = ({
     const rolId = String(fila.rolId || '').trim().toLowerCase();
     const minutos = Number(fila.minutos) || 0;
 
-    if (!rolId || minutos <= 0 || rolId === 'medico' || rolId === 'asistencial') {
+    if (!rolId || minutos <= 0) {
       continue;
     }
 
@@ -168,7 +120,17 @@ const construirDetallePersonal = ({
 
     const costoMinuto = Number(rolesMap[rolId]) || 0;
     const costo = minutos * costoMinuto;
-    extraDirecto += costo;
+    directoTotal += costo;
+
+    if (rolId === 'medico') {
+      costoPersonalMedico += costo;
+      minutosMedico += minutos;
+    }
+
+    if (rolId === 'asistencial') {
+      costoPersonalAsistencial += costo;
+      minutosAsistencial += minutos;
+    }
 
     items.push({
       rolId,
@@ -217,13 +179,15 @@ const construirDetallePersonal = ({
   }
 
   return {
-    costoPersonalDirecto: baseDirecto + extraDirecto,
+    costoPersonalDirecto: directoTotal,
     costoPersonalHonorarios: honorariosFijosTotal,
     costoHonorariosFijos: honorariosFijosTotal,
-    costoPersonalExtra: extraDirecto,
-    costoPersonalExtraDirecto: extraDirecto,
+    costoPersonalExtra: directoTotal,
+    costoPersonalExtraDirecto: directoTotal,
     costoPersonalMedico,
     costoPersonalAsistencial,
+    minutosMedico,
+    minutosAsistencial,
     detallePersonal: items,
   };
 };

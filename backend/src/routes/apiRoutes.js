@@ -49,6 +49,12 @@ const {
   updateInsumo,
   deleteInsumo,
 } = require('../controllers/insumosController');
+const {
+  getEquipos,
+  createEquipo,
+  updateEquipo,
+  deleteEquipo,
+} = require('../controllers/equiposController');
 const { listarAuditoria } = require('../controllers/auditoriaController');
 const {
   getUsuarios,
@@ -165,6 +171,12 @@ router.get('/insumos/:examenId', verificarPermiso('insumos.ver'), getInsumos);
 router.post('/insumos', verificarPermiso('insumos.editar'), createInsumo);
 router.put('/insumos/:id', verificarPermiso('insumos.editar'), updateInsumo);
 router.delete('/insumos/:id', verificarPermiso('insumos.editar'), deleteInsumo);
+
+// Equipos y depreciaciones.
+router.get('/equipos', verificarPermiso('equipos.ver'), getEquipos);
+router.post('/equipos', verificarPermiso('equipos.editar'), createEquipo);
+router.put('/equipos/:id', verificarPermiso('equipos.editar'), updateEquipo);
+router.delete('/equipos/:id', verificarPermiso('equipos.editar'), deleteEquipo);
 
 // Auditoría.
 router.get('/auditoria', verificarPermiso('auditoria.ver'), listarAuditoria);

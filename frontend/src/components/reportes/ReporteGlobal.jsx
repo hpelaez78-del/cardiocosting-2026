@@ -75,7 +75,7 @@ export default function ReporteGlobal() {
       distribucion.map((sede) => ({
         Sede: sede.nombre,
         Volumen: Number(sede.volumen) || 0,
-        'Nomina administrativa global': Number(sede.nominaAdministrativaGlobal) || 0,
+        'Nomina administrativa distribuida': Number(sede.nominaAdministrativaGlobal) || 0,
         'Otros costos globales': Number(sede.costosGlobales) || 0,
         'Total costos globales': Number(sede.totalGlobal) || 0,
       }))
@@ -88,7 +88,8 @@ export default function ReporteGlobal() {
         <div>
           <p className="text-sm font-semibold text-slate-800">Costos globales de Siglo XXI</p>
           <p className="mt-1 text-xs text-slate-500">
-            Nómina administrativa global y demás costos de la compañía, distribuidos por volumen entre las sedes.
+            Nómina administrativa de cargos compartidos y demás costos de la compañía, distribuidos por volumen
+            entre las sedes. Los cargos administrativos exclusivos de una sede se reportan en la pestaña Sede.
           </p>
         </div>
         <Link
@@ -102,9 +103,9 @@ export default function ReporteGlobal() {
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Tarjeta
-          titulo="Nómina administrativa global"
+          titulo="Nómina administrativa distribuida"
           valor={formatearMoneda(datos?.totalNominaAdministrativaGlobal)}
-          ayuda="Cargos con método de nómina distribuida por volumen."
+          ayuda="Cargos administrativos compartidos entre varias sedes."
         />
         <Tarjeta
           titulo="Otros costos globales"
@@ -121,6 +122,15 @@ export default function ReporteGlobal() {
           valor={costoPorPaciente === null ? '—' : formatearMoneda(costoPorPaciente)}
           ayuda="Total de costos globales dividido por el volumen mensual total."
         />
+      </div>
+
+      <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+        <p className="font-semibold text-slate-800">Conciliación de la nómina administrativa</p>
+        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+          <span>Total modelo: <strong>{formatearMoneda(datos?.totalNominaAdministrativa)}</strong></span>
+          <span>Compartida (distribuida): <strong>{formatearMoneda(datos?.totalNominaAdministrativaGlobal)}</strong></span>
+          <span>Asignada a una sede: <strong>{formatearMoneda(datos?.totalNominaAdministrativaAsignada)}</strong></span>
+        </div>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -203,7 +213,7 @@ export default function ReporteGlobal() {
             <tr>
               <th className="px-3 py-3">Sede</th>
               <th className="px-3 py-3 text-right">Volumen</th>
-              <th className="px-3 py-3 text-right">Nómina admin. global</th>
+              <th className="px-3 py-3 text-right">Nómina admin. distribuida</th>
               <th className="px-3 py-3 text-right">Otros globales</th>
               <th className="px-3 py-3 text-right">Total costos globales</th>
             </tr>

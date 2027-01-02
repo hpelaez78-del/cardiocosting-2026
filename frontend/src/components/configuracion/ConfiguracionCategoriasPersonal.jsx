@@ -5,8 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 const METODOS = [
   { value: 'minutos', label: 'Por minutos' },
   { value: 'fijo_examen', label: 'Fijo por examen' },
-  { value: 'nomina_sede', label: 'Nómina de sede' },
-  { value: 'nomina_distribuida', label: 'Nómina distribuida por volumen' },
+  { value: 'nomina_distribuida', label: 'Nómina administrativa' },
 ];
 
 const METODO_LABEL = Object.fromEntries(METODOS.map((item) => [item.value, item.label]));

@@ -433,7 +433,7 @@ export default function Sedes() {
           <li><strong>Nombre:</strong> es el nombre visible en selectores, reportes y simulaciones.</li>
           <li><strong>Arrendamiento:</strong> valor mensual del alquiler de la sede.</li>
           <li><strong>Servicios públicos:</strong> servicios públicos y otros gastos recurrentes de operación.</li>
-          <li><strong>Nómina administrativa:</strong> se calcula con los salarios del personal con categoría <strong>Administrativos</strong> en Personal y se distribuye por volumen entre todas las sedes. La nómina admin base manual fue reemplazada y quedó en $0.</li>
+          <li><strong>Nómina administrativa:</strong> se calcula con los salarios del personal con categoría <strong>Administrativos</strong> en Personal. Cada cargo se asigna a una o varias sedes: una sede recibe el 100 % y varias sedes reciben el reparto por volumen solo entre las seleccionadas. La nómina admin base manual fue reemplazada y quedó en $0.</li>
           <li><strong>Mantenimiento:</strong> mantenimiento, reparaciones y otros costos fijos.</li>
           <li><strong>Volumen inicial:</strong> volumen mensual esperado al crear la sede; después se ajusta por examen en Volúmenes.</li>
           <li><strong>Costos adicionales:</strong> se agregan al final de la página. Cada uno debe clasificarse en un rubro; los de Arrendamiento, Servicios públicos, Nómina administrativa o Mantenimiento se suman en la columna principal correspondiente, y los demás se agrupan en Adicionales.</li>
@@ -442,7 +442,7 @@ export default function Sedes() {
           <li><strong>Valores:</strong> los importes se muestran con separador de miles (punto) y decimales con coma. Al entrar al campo puedes escribir el número sin formato.</li>
         </ul>
         <p>
-          Cada columna principal muestra el total del rubro: costo base + adicionales del mismo rubro. Para editar el nombre o los costos base de una sede, pulsa <strong>Editar</strong>; los costos adicionales se administran en <strong>Costos adicionales por sede</strong>, al final de la página. La nómina administrativa se distribuye por volumen entre todas las sedes. Los cambios quedan registrados en Auditoría.
+          Cada columna principal muestra el total del rubro: costo base + adicionales del mismo rubro. Para editar el nombre o los costos base de una sede, pulsa <strong>Editar</strong>; los costos adicionales se administran en <strong>Costos adicionales por sede</strong>, al final de la página. La nómina administrativa se reparte según las sedes asignadas a cada cargo en Personal. Los cambios quedan registrados en Auditoría.
         </p>
       </AyudaPantalla>
 
@@ -624,7 +624,7 @@ export default function Sedes() {
           Los costos base se editan con <strong>Editar</strong>; los costos adicionales se administran en la sección inferior.
         </p>
         <p>
-          La <strong>Nómina administrativa</strong> se calcula con los salarios de Personal y se distribuye por volumen entre todas las sedes. La nómina admin base manual quedó en $0. Pulsa <strong>Ver nómina</strong> en la columna para ver cada cargo, el porcentaje de distribución y el valor cargado a la sede.
+          La <strong>Nómina administrativa</strong> se calcula con los salarios de Personal. Cada cargo se asigna a una o varias sedes: una sede recibe el 100 % y varias sedes se reparten por volumen entre las seleccionadas. La nómina admin base manual quedó en $0. Pulsa <strong>Ver nómina</strong> en la columna para ver cada cargo, su alcance de sedes, el porcentaje y el valor cargado a la sede.
         </p>
         {totalNominaAdminPersonal === 0 ? (
           <p>
@@ -632,7 +632,7 @@ export default function Sedes() {
           </p>
         ) : (
           <p>
-            La nómina administrativa del personal clasificado como Administrativo se distribuye por volumen y ya está sumada en Total fijos.
+            La nómina administrativa del personal clasificado como Administrativo se reparte según las sedes asignadas a cada cargo y ya está sumada en Total fijos.
           </p>
         )}
       </div>

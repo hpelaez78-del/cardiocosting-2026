@@ -5,7 +5,10 @@ const {
   obtenerVolumenesExplicitos,
   aplicarVolumenesSede,
 } = require('./volumenesService');
-const { distribuirNominaPorVolumen } = require('./nominaAdminService');
+const {
+  distribuirCostoEntreSedes,
+  esMetodoAdministrativo,
+} = require('./nominaAdminService');
 
 const numero = (valor) => Number(valor) || 0;
 
@@ -81,32 +84,40 @@ const obtenerDistribucionPersonalPorSede = async (client, rolId) => {
     sedeNombre: rol.sede_nombre,
   };
 
-  if (metodo === 'nomina_distribuida') {
-    const distribucion = distribuirNominaPorVolumen(salarioMensual, sedes);
-    const total = salarioMensual;
-    return {
-      rol: rolInfo,
-      tipoValor: 'nomina',
-      total,
-      sedes: construirSedes(sedes, distribucion, total),
-      nota: 'La nómina mensual del cargo se distribuye por volumen entre todas las sedes.',
-    };
-  }
+  if (esMetodoAdministrativo(metodo)) {
+    const scopeRes = await client.query(
+      'SELECT sede_id FROM personal_cargos_sedes WHERE rol_id = $1;',
+      [rol.id]
+    );
+    let seleccionadas = [...new Set(scopeRes.rows.map((fila) => String(fila.sede_id)))];
 
-  if (metodo === 'nomina_sede') {
-    const valores = new Map(sedes.map((sede) => [sede.id, 0]));
-    if (rol.sede_id) {
-      valores.set(String(rol.sede_id), salarioMensual);
+    // Compatibilidad con roles anteriores que conservan la sede histórica.
+    if (seleccionadas.length === 0 && metodo === 'nomina_sede' && rol.sede_id) {
+      seleccionadas = [String(rol.sede_id)];
     }
-    const total = rol.sede_id ? salarioMensual : 0;
+
+    const sedesSeleccionadas = sedes.filter((sede) => seleccionadas.includes(sede.id));
+    const distribucion = distribuirCostoEntreSedes(salarioMensual, sedesSeleccionadas);
+    const valores = new Map(
+      sedes.map((sede) => [sede.id, numero(distribucion.get(sede.id))])
+    );
+    const total = sedesSeleccionadas.length > 0 ? salarioMensual : 0;
+
+    let nota;
+    if (sedesSeleccionadas.length === 0) {
+      nota = 'El cargo no tiene sedes asignadas.';
+    } else if (sedesSeleccionadas.length === 1) {
+      nota = `Nómina asignada 100 % a la sede ${sedesSeleccionadas[0].nombre || sedesSeleccionadas[0].id}.`;
+    } else {
+      nota = 'La nómina del cargo se distribuye por volumen entre las sedes asignadas.';
+    }
+
     return {
       rol: rolInfo,
       tipoValor: 'nomina',
       total,
       sedes: construirSedes(sedes, valores, total),
-      nota: rol.sede_id
-        ? `Nómina asignada directamente a la sede ${rol.sede_nombre || rol.sede_id}.`
-        : 'El cargo no tiene una sede asignada.',
+      nota,
     };
   }
 

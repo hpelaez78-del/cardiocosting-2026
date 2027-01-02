@@ -25,7 +25,7 @@ export default function DetalleNominaSedeModal({ sede, detalle, loading, error, 
               Detalle de la nómina administrativa · {sede.nombre}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Distribución del pool de cargos administrativos según el volumen de la sede.
+              Cargos exclusivos de esta sede y cargos compartidos con otras sedes. Los cargos compartidos se reparten por volumen entre sus sedes seleccionadas.
             </p>
           </div>
           <button
@@ -59,23 +59,24 @@ export default function DetalleNominaSedeModal({ sede, detalle, loading, error, 
                 <p className="mt-1 text-lg font-bold text-slate-900">{formatearNumero(datos.volumenTotal)}</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-400">Participación de la sede</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-400">Participación en pool compartido</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{porcentaje(datos.porcentajeDistribucion)}</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-400">Pool administrativo</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-400">Pool de cargos compartidos</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{formatearMoneda(datos.poolTotal)}</p>
               </div>
             </div>
 
             <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-800">
-              Cada cargo se multiplica por la participación de la sede en el volumen total. En esta sede se aplica el mismo
-              <strong> {porcentaje(datos.porcentajeDistribucion)}</strong> a todos los cargos administrativos.
+              Cada cargo administrativo se reparte entre sus propias sedes seleccionadas según su volumen. Por eso dos
+              cargos compartidos pueden tener porcentajes distintos en esta sede. Los cargos con una sola sede se asignan
+              100 % a esa sede.
             </div>
 
             {rolesDistribuidos.length > 0 && (
               <div className="mt-5">
-                <h3 className="text-sm font-bold text-slate-800">Cargos administrativos distribuidos por volumen</h3>
+                <h3 className="text-sm font-bold text-slate-800">Cargos administrativos compartidos entre sedes</h3>
                 <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
                   <table className="min-w-full text-left text-xs text-slate-600">
                     <thead className="bg-slate-50 text-[10px] uppercase tracking-[0.1em] text-slate-500">
@@ -169,7 +170,7 @@ export default function DetalleNominaSedeModal({ sede, detalle, loading, error, 
 
             <div className="mt-5 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
               <div className="flex justify-between gap-4">
-                <span className="text-slate-500">Nómina distribuida por volumen</span>
+                <span className="text-slate-500">Nómina de cargos compartidos</span>
                 <strong className="text-slate-800">{formatearMoneda(datos.totalDistribuido)}</strong>
               </div>
               {datos.totalAsignado > 0 && (

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 const {
   distribuirNominaPorVolumen,
+  distribuirCostoEntreSedes,
 } = require('../src/services/nominaAdminService');
 
 test('distribuye la nómina administrativa por volumen y conserva el total', () => {
@@ -47,4 +48,37 @@ test('no distribuye si no hay volumen o no hay nómina', () => {
 
   const sinNomina = distribuirNominaPorVolumen(0, [{ id: 'a', volumen: 10 }]);
   assert.equal(sinNomina.get('a'), 0);
+});
+
+test('un cargo administrativo con una sola sede recibe el 100% aunque no tenga volumen', () => {
+  const resultado = distribuirCostoEntreSedes(1000, [
+    { id: 'ibague', volumen: 0 },
+  ]);
+
+  assert.equal(resultado.get('ibague'), 1000);
+});
+
+test('un cargo administrativo compartido se reparte solo entre sus sedes seleccionadas', () => {
+  const resultado = distribuirCostoEntreSedes(1000, [
+    { id: 'ibague', volumen: 3 },
+    { id: 'girardot', volumen: 1 },
+  ]);
+
+  assert.equal(resultado.get('ibague'), 750);
+  assert.equal(resultado.get('girardot'), 250);
+  assert.equal(resultado.get('honda'), undefined);
+  assert.equal(
+    Array.from(resultado.values()).reduce((suma, valor) => suma + valor, 0),
+    1000
+  );
+});
+
+test('si las sedes administrativas no tienen volumen, reparte por partes iguales', () => {
+  const resultado = distribuirCostoEntreSedes(1000, [
+    { id: 'a', volumen: 0 },
+    { id: 'b', volumen: 0 },
+  ]);
+
+  assert.equal(resultado.get('a'), 500);
+  assert.equal(resultado.get('b'), 500);
 });

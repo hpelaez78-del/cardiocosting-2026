@@ -107,20 +107,6 @@ const leerCategoria = async (categoriaId, { permitirInactiva = false } = {}) => 
   return categoria;
 };
 
-const validarSede = async (sedeId) => {
-  const id = validarTexto(sedeId, {
-    campo: 'La sede del personal administrativo',
-    max: 20,
-  });
-  const result = await pool.query('SELECT id FROM sedes WHERE id = $1;', [id]);
-
-  if (result.rows.length === 0) {
-    throw errorValidacion('La sede indicada no existe.');
-  }
-
-  return id;
-};
-
 const leerSedesAsignadas = async (client, valor, { requeridas = false } = {}) => {
   if (valor === undefined || valor === null) {
     if (requeridas) {
@@ -178,7 +164,6 @@ const createPersonal = async (req, res) => {
     const categoria = await leerCategoria(body.categoria_id);
     const metodo = categoria.metodo_costo;
     const esFijo = metodo === 'fijo_examen';
-    const esAdminAsignado = metodo === 'nomina_sede';
     const provDefault = esFijo ? 0 : await obtenerProvisionesPctDefault();
 
     const sueldoBase = esFijo
@@ -196,10 +181,15 @@ const createPersonal = async (req, res) => {
           defecto: provDefault,
           max: 100,
         });
-    const sedeId = esAdminAsignado ? await validarSede(body.sede_id) : null;
+    const sedeId = null;
     const horasDirectos = await obtenerHorasMesDirectos();
     const horasMes = metodo === 'minutos' ? horasDirectos : 0;
-    const requiereSedes = metodo === 'minutos' || metodo === 'fijo_examen';
+    const requiereSedes = [
+      'minutos',
+      'fijo_examen',
+      'nomina_sede',
+      'nomina_distribuida',
+    ].includes(metodo);
     const sedesAsignadas = await leerSedesAsignadas(pool, body.sedes, {
       requeridas: requiereSedes,
     });
@@ -314,7 +304,6 @@ const updatePersonal = async (req, res) => {
     });
     const metodo = categoria.metodo_costo;
     const esFijo = metodo === 'fijo_examen';
-    const esAdminAsignado = metodo === 'nomina_sede';
     const provDefault = esFijo ? 0 : await obtenerProvisionesPctDefault();
 
     const sueldoBase = esFijo
@@ -328,10 +317,15 @@ const updatePersonal = async (req, res) => {
           defecto: provDefault,
           max: 100,
         });
-    const sedeId = esAdminAsignado ? await validarSede(body.sede_id) : null;
+    const sedeId = null;
     const horasDirectos = await obtenerHorasMesDirectos();
     const horasMes = metodo === 'minutos' ? horasDirectos : 0;
-    const requiereSedes = metodo === 'minutos' || metodo === 'fijo_examen';
+    const requiereSedes = [
+      'minutos',
+      'fijo_examen',
+      'nomina_sede',
+      'nomina_distribuida',
+    ].includes(metodo);
     const sedesAsignadas = await leerSedesAsignadas(pool, body.sedes, {
       requeridas: false,
     });
@@ -445,9 +439,9 @@ const updatePersonalSedes = async (req, res) => {
     }
 
     const metodo = String(rolRes.rows[0].metodo_costo || '').toLowerCase();
-    if (!['minutos', 'fijo_examen'].includes(metodo)) {
+    if (!esMetodoAdministrativo(metodo) && !['minutos', 'fijo_examen'].includes(metodo)) {
       return res.status(400).json({
-        error: 'Solo los cargos directos y de honorarios tienen asignación de sedes.',
+        error: 'Solo los cargos directos, de honorarios y administrativos tienen asignación de sedes.',
       });
     }
 

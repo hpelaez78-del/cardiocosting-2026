@@ -219,6 +219,8 @@ const evaluarSede = async (req, res) => {
       convenioNombre: convenio?.nombre_eps ?? null,
       volumenTotal: volumenEfectivo,
       nominaAdminPersonal: Number(sede.nomina_admin_personal) || 0,
+      nominaAdminAsignada: Number(nominaSede.asignada) || 0,
+      nominaAdminDistribuida: Number(nominaSede.distribuida) || 0,
       costosIndirectosPersonal: indirectoSede,
       costosGlobalesDistribuidos: costosGlobalesSede,
       advertenciasPersonal: costosDirectos.advertencias,

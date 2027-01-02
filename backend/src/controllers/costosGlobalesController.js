@@ -83,6 +83,9 @@ const getCostosGlobales = async (req, res) => {
         .filter((costo) => costo.activo)
         .reduce((suma, costo) => suma + (Number(costo.valor_mensual) || 0), 0),
       totalNominaAdministrativaGlobal,
+      totalNominaAdministrativaAsignada: Number(nomina.totalAsignada) || 0,
+      totalNominaAdministrativa:
+        totalNominaAdministrativaGlobal + (Number(nomina.totalAsignada) || 0),
       totalCostosGlobales,
       totalGlobal,
       distribucion: sedes.map((sede) => {

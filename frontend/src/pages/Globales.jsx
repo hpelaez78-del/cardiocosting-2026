@@ -136,10 +136,10 @@ export default function Globales() {
       <AyudaPantalla titulo="Ayuda · Paso 6: Costos globales">
         <p>
           Registra los costos que no pertenecen a una sede específica, como pólizas, licencias o servicios
-          corporativos. Se distribuyen entre las sedes por volumen, junto con la nómina administrativa global.
+          corporativos. Se distribuyen entre las sedes por volumen, junto con la nómina administrativa de los cargos compartidos.
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li><strong>Nómina administrativa global:</strong> suma de los cargos con método de nómina distribuida por volumen.</li>
+          <li><strong>Nómina administrativa distribuida:</strong> cargos administrativos compartidos entre varias sedes. Los cargos asignados a una sola sede se reportan en esa sede.</li>
           <li><strong>Costos globales:</strong> costos de la compañía que no se asignan a una sede.</li>
           <li><strong>Distribución:</strong> cada sede recibe una parte proporcional a su volumen.</li>
           <li>El resultado se incorpora al costo fijo de cada sede y luego al costo por examen.</li>
@@ -150,7 +150,7 @@ export default function Globales() {
 
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Nómina administrativa global</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Nómina administrativa distribuida</p>
           <p className="mt-4 text-2xl font-bold text-slate-900">{formatearMoneda(resumen?.totalNominaAdministrativaGlobal)}</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -293,14 +293,14 @@ export default function Globales() {
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 px-4 py-3">
           <p className="text-sm font-semibold text-slate-800">Distribución del costo global por sede</p>
-          <p className="mt-1 text-xs text-slate-500">La nómina administrativa global y los costos globales se reparten por volumen.</p>
+          <p className="mt-1 text-xs text-slate-500">La nómina administrativa de cargos compartidos y los costos globales se reparten por volumen.</p>
         </div>
         <table className="min-w-full text-left text-sm text-slate-700">
           <thead className="bg-slate-50 text-xs uppercase tracking-[0.12em] text-slate-500">
             <tr>
               <th className="px-3 py-3">Sede</th>
               <th className="px-3 py-3 text-right">Volumen</th>
-              <th className="px-3 py-3 text-right">Nómina admin. global</th>
+              <th className="px-3 py-3 text-right">Nómina admin. distribuida</th>
               <th className="px-3 py-3 text-right">Otros globales</th>
               <th className="px-3 py-3 text-right">Total costos globales</th>
             </tr>

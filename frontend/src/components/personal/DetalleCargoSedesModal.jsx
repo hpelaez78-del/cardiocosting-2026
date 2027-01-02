@@ -3,8 +3,8 @@ import { formatearMoneda, formatearNumero } from '../../utils/formato';
 const ETIQUETAS_METODO = {
   minutos: 'Costo por minutos',
   fijo_examen: 'Costo fijo por examen',
-  nomina_sede: 'Nómina de sede',
-  nomina_distribuida: 'Nómina distribuida por volumen',
+  nomina_sede: 'Nómina administrativa',
+  nomina_distribuida: 'Nómina administrativa',
 };
 
 const porcentaje = (valor) => `${formatearNumero((Number(valor) || 0) * 100, 2)} %`;
@@ -33,7 +33,7 @@ export default function DetalleCargoSedesModal({ rol, detalle, loading, error, o
               Distribución por sede · {rol.cargo || rol.nombre}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Cuánto representa este cargo en cada sede, en porcentaje y valor.
+              Cuánto representa este cargo en cada sede, en porcentaje y valor. En administrativos, el alcance de sedes define si el costo es exclusivo de una sede o compartido.
             </p>
           </div>
           <button

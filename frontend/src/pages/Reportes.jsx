@@ -36,7 +36,7 @@ export default function Reportes() {
           superiores sin salir de la misma pantalla.
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li><strong>Global:</strong> nómina administrativa global, otros costos globales y su distribución por sede.</li>
+          <li><strong>Global:</strong> nómina administrativa de cargos compartidos, otros costos globales y su distribución por sede.</li>
           <li><strong>Sede:</strong> ingresos, costos, utilidad, margen y detalle de costos fijos de la sede.</li>
           <li><strong>Examen:</strong> costo, tarifa, utilidad y desglose de cada examen de la sede.</li>
           <li><strong>Analítica:</strong> composición del costo, volumen y margen por examen.</li>

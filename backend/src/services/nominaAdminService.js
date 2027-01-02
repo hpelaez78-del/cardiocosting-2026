@@ -1,5 +1,10 @@
 const numero = (valor) => Number(valor) || 0;
 
+const METODOS_ADMINISTRATIVOS = ['nomina_sede', 'nomina_distribuida'];
+
+const esMetodoAdministrativo = (metodo) =>
+  METODOS_ADMINISTRATIVOS.includes(String(metodo || '').toLowerCase());
+
 /**
  * Reparte un monto entre sedes proporcionalmente a su volumen, trabajando en
  * centavos para que la suma de las partes sea exactamente el total.
@@ -44,98 +49,223 @@ const distribuirNominaPorVolumen = (totalNomina, sedes = []) => {
 };
 
 /**
- * Calcula la nómina administrativa por sede:
- *   - Nómina asignada: roles con método "nomina_sede" (compatibilidad).
- *   - Nómina distribuida: pool de roles "nomina_distribuida" repartido por
- *     volumen entre todas las sedes.
- * Para simular un cambio de volumen de una sede se pasa sedeId y
- * volumenSimulado; el resto de sedes conserva su volumen actual.
+ * Distribuye el costo de un cargo administrativo entre sus sedes:
+ *   - Una sola sede: 100 % a esa sede, aunque no tenga volumen.
+ *   - Varias sedes: por volumen entre las sedes seleccionadas.
+ *   - Si las sedes seleccionadas no tienen volumen, reparte por partes iguales
+ *     para no perder el costo.
+ */
+const distribuirCostoEntreSedes = (costoTotal, sedesSeleccionadas = []) => {
+  const total = Math.max(0, numero(costoTotal));
+  const lista = (Array.isArray(sedesSeleccionadas) ? sedesSeleccionadas : [])
+    .map((sede) => ({
+      id: String(sede.id),
+      volumen: Math.max(0, numero(sede.volumen)),
+    }))
+    .filter((sede) => sede.id);
+
+  if (lista.length === 0) {
+    return new Map();
+  }
+
+  if (lista.length === 1) {
+    return new Map([[lista[0].id, total]]);
+  }
+
+  const totalVolumen = lista.reduce((suma, sede) => suma + sede.volumen, 0);
+  const base = totalVolumen > 0
+    ? lista
+    : lista.map((sede) => ({ ...sede, volumen: 1 }));
+
+  return distribuirNominaPorVolumen(total, base);
+};
+
+const obtenerBaseNominaAdministrativa = async (
+  client,
+  { sedeId = null, volumenSimulado = null } = {}
+) => {
+  const [rolesRes, scopeRes, sedesRes] = await Promise.all([
+    client.query(`
+      SELECT
+        p.id,
+        p.cargo,
+        p.sueldo_base,
+        p.porcentaje_provisiones,
+        p.sede_id,
+        c.metodo_costo
+      FROM personal_cargos p
+      JOIN categorias_personal c ON c.id = p.categoria_id
+      WHERE c.metodo_costo IN ('nomina_sede', 'nomina_distribuida')
+      ORDER BY p.cargo ASC, p.id ASC;
+    `),
+    client.query(`
+      SELECT ps.rol_id, ps.sede_id
+      FROM personal_cargos_sedes ps
+      JOIN personal_cargos p ON p.id = ps.rol_id
+      JOIN categorias_personal c ON c.id = p.categoria_id
+      WHERE c.metodo_costo IN ('nomina_sede', 'nomina_distribuida');
+    `),
+    client.query(`
+      SELECT
+        id,
+        nombre,
+        GREATEST(COALESCE(volumen_mensual_esperado, 0), 0) AS volumen
+      FROM sedes
+      ORDER BY id ASC;
+    `),
+  ]);
+
+  const sedes = sedesRes.rows.map((sede) => ({
+    id: String(sede.id),
+    nombre: sede.nombre,
+    volumen: numero(sede.volumen),
+  }));
+
+  if (sedeId !== null && volumenSimulado !== null && volumenSimulado !== undefined) {
+    const idSimulado = String(sedeId);
+    const volumen = Math.max(0, numero(volumenSimulado));
+    const indice = sedes.findIndex((sede) => sede.id === idSimulado);
+
+    if (indice >= 0) {
+      sedes[indice] = { ...sedes[indice], volumen };
+    } else {
+      sedes.push({ id: idSimulado, nombre: `Sede #${idSimulado}`, volumen });
+    }
+  }
+
+  const sedesPorRol = new Map();
+  for (const fila of scopeRes.rows) {
+    const rolId = String(fila.rol_id);
+    if (!sedesPorRol.has(rolId)) sedesPorRol.set(rolId, []);
+    sedesPorRol.get(rolId).push(String(fila.sede_id));
+  }
+
+  const porSede = new Map(
+    sedes.map((sede) => [sede.id, { asignada: 0, distribuida: 0, total: 0 }])
+  );
+  const roles = [];
+  const rolesSinSede = [];
+  let totalAsignada = 0;
+  let totalDistribuida = 0;
+
+  for (const rol of rolesRes.rows) {
+    const rolId = String(rol.id);
+    const metodo = String(rol.metodo_costo || '').toLowerCase();
+    let seleccionadas = sedesPorRol.get(rolId) || [];
+
+    // Compatibilidad con cargos anteriores: si no hay alcance explícito pero
+    // conservan la sede histórica, se usa esa sede.
+    if (seleccionadas.length === 0 && metodo === 'nomina_sede' && rol.sede_id) {
+      seleccionadas = [String(rol.sede_id)];
+    }
+
+    const sedesSeleccionadas = sedes.filter((sede) =>
+      seleccionadas.includes(sede.id)
+    );
+
+    if (sedesSeleccionadas.length === 0) {
+      rolesSinSede.push({ id: rol.id, cargo: rol.cargo });
+      continue;
+    }
+
+    const costoMensual =
+      numero(rol.sueldo_base) * (1 + numero(rol.porcentaje_provisiones) / 100);
+    const distribucion = distribuirCostoEntreSedes(
+      costoMensual,
+      sedesSeleccionadas
+    );
+    const esAsignado = sedesSeleccionadas.length === 1;
+
+    const desglose = sedesSeleccionadas.map((sede) => {
+      const valor = numero(distribucion.get(sede.id));
+      return {
+        id: sede.id,
+        nombre: sede.nombre,
+        volumen: sede.volumen,
+        porcentaje: costoMensual > 0 ? valor / costoMensual : 0,
+        valor,
+      };
+    });
+
+    roles.push({
+      id: rol.id,
+      cargo: rol.cargo,
+      metodoCosto: metodo,
+      sueldoBase: numero(rol.sueldo_base),
+      provisionesPct: numero(rol.porcentaje_provisiones),
+      costoMensual,
+      esAsignado,
+      sedes: desglose,
+    });
+
+    if (esAsignado) {
+      totalAsignada += costoMensual;
+    } else {
+      totalDistribuida += costoMensual;
+    }
+
+    for (const sede of desglose) {
+      const actual = porSede.get(sede.id) || {
+        asignada: 0,
+        distribuida: 0,
+        total: 0,
+      };
+
+      if (esAsignado) {
+        actual.asignada += sede.valor;
+      } else {
+        actual.distribuida += sede.valor;
+      }
+      actual.total += sede.valor;
+      porSede.set(sede.id, actual);
+    }
+  }
+
+  return {
+    roles,
+    rolesSinSede,
+    porSede,
+    totalAsignada,
+    totalDistribuida,
+    volumenTotal: sedes.reduce((suma, sede) => suma + sede.volumen, 0),
+    sedes,
+  };
+};
+
+/**
+ * Calcula la nómina administrativa por sede usando el alcance de sedes de cada
+ * cargo. Un cargo con una sede se asigna completo a esa sede; un cargo con
+ * varias sedes se reparte por volumen solo entre las seleccionadas.
  */
 const obtenerNominaAdministrativaPorSede = async (
   client,
   { sedeId = null, volumenSimulado = null } = {}
 ) => {
-  const poolRes = await client.query(`
-    SELECT COALESCE(
-      SUM(p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100)),
-      0
-    ) AS total
-    FROM personal_cargos p
-    JOIN categorias_personal c ON c.id = p.categoria_id
-    WHERE c.metodo_costo = 'nomina_distribuida';
-  `);
-
-  const volumenesRes = await client.query(`
-    SELECT id, GREATEST(COALESCE(volumen_mensual_esperado, 0), 0) AS volumen
-    FROM sedes
-    ORDER BY id ASC;
-  `);
-
-  const volumenes = volumenesRes.rows.map((sede) => ({
-    id: String(sede.id),
-    volumen: numero(sede.volumen),
-  }));
-
-  if (sedeId !== null && volumenSimulado !== null && volumenSimulado !== undefined) {
-    const indice = volumenes.findIndex((sede) => sede.id === String(sedeId));
-    const volumen = Math.max(0, numero(volumenSimulado));
-    if (indice >= 0) {
-      volumenes[indice] = { ...volumenes[indice], volumen };
-    } else {
-      volumenes.push({ id: String(sedeId), volumen });
-    }
-  }
-
-  const asignadasRes = await client.query(`
-    SELECT p.sede_id, COALESCE(
-      SUM(p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100)),
-      0
-    ) AS asignada
-    FROM personal_cargos p
-    JOIN categorias_personal c ON c.id = p.categoria_id
-    WHERE c.metodo_costo = 'nomina_sede'
-      AND p.sede_id IS NOT NULL
-    GROUP BY p.sede_id;
-  `);
-
-  const asignadas = new Map(
-    asignadasRes.rows.map((fila) => [String(fila.sede_id), numero(fila.asignada)])
-  );
-  const totalDistribuida = numero(poolRes.rows[0]?.total);
-  const distribucion = distribuirNominaPorVolumen(totalDistribuida, volumenes);
-  const porSede = new Map();
-
-  for (const sede of volumenes) {
-    const asignada = asignadas.get(sede.id) || 0;
-    const distribuida = distribucion.get(sede.id) || 0;
-    porSede.set(sede.id, {
-      asignada,
-      distribuida,
-      total: asignada + distribuida,
-    });
-  }
+  const base = await obtenerBaseNominaAdministrativa(client, {
+    sedeId,
+    volumenSimulado,
+  });
 
   return {
-    totalDistribuida,
-    volumenTotal: volumenes.reduce((suma, sede) => suma + sede.volumen, 0),
-    porSede,
+    totalDistribuida: base.totalDistribuida,
+    totalAsignada: base.totalAsignada,
+    volumenTotal: base.volumenTotal,
+    porSede: base.porSede,
   };
 };
 
 /**
  * Devuelve el detalle de la nómina administrativa de una sede:
- *   - Roles globales con método "nomina_distribuida", su costo mensual, su
- *     participación en el pool y el valor que le corresponde a la sede.
- *   - Roles con método "nomina_sede" asignados directamente (compatibilidad).
- *   - Costos adicionales clasificados en el rubro "Nómina administrativa".
+ *   - Cargos con una sola sede: se muestran como asignados directamente.
+ *   - Cargos con varias sedes: se muestran con el porcentaje que corresponde
+ *     a la sede, calculado sobre las sedes seleccionadas del cargo.
  */
 const obtenerDetalleNominaAdministrativaSede = async (client, sedeId) => {
   const sedeRes = await client.query(
     `SELECT
        id,
        nombre,
-       COALESCE(nomina_admin, 0)::numeric AS base_admin,
-       GREATEST(COALESCE(volumen_mensual_esperado, 0), 0)::numeric AS volumen
+       COALESCE(nomina_admin, 0)::numeric AS base_admin
      FROM sedes
      WHERE id = $1;`,
     [sedeId]
@@ -146,45 +276,54 @@ const obtenerDetalleNominaAdministrativaSede = async (client, sedeId) => {
   }
 
   const sede = sedeRes.rows[0];
-  const volumenesRes = await client.query(`
-    SELECT id, GREATEST(COALESCE(volumen_mensual_esperado, 0), 0)::numeric AS volumen
-    FROM sedes
-    ORDER BY id ASC;
-  `);
-  const volumenes = volumenesRes.rows.map((fila) => ({
-    id: String(fila.id),
-    volumen: numero(fila.volumen),
-  }));
-  const volumenTotal = volumenes.reduce((suma, fila) => suma + fila.volumen, 0);
-  const volumenSede = numero(sede.volumen);
-  const porcentajeDistribucion = volumenTotal > 0 ? volumenSede / volumenTotal : 0;
+  const base = await obtenerBaseNominaAdministrativa(client);
+  const sedeBase = base.sedes.find((item) => item.id === String(sede.id)) || {
+    id: String(sede.id),
+    volumen: 0,
+  };
+  const poolTotal = base.totalDistribuida;
+  const rolesDistribuidos = [];
+  const rolesAsignados = [];
+  let totalDistribuido = 0;
+  let totalAsignado = 0;
 
-  const rolesDistribuidosRes = await client.query(`
-    SELECT
-      p.id,
-      p.cargo,
-      p.sueldo_base,
-      p.porcentaje_provisiones,
-      (p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100))::numeric AS costo_mensual
-    FROM personal_cargos p
-    JOIN categorias_personal c ON c.id = p.categoria_id
-    WHERE c.metodo_costo = 'nomina_distribuida'
-    ORDER BY p.sueldo_base DESC, p.cargo ASC;
-  `);
+  for (const rol of base.roles) {
+    const desglose = rol.sedes.find((item) => item.id === String(sede.id));
+    if (!desglose) continue;
 
-  const rolesAsignadosRes = await client.query(
-    `SELECT
-       p.id,
-       p.cargo,
-       p.sueldo_base,
-       p.porcentaje_provisiones,
-       (p.sueldo_base * (1 + COALESCE(p.porcentaje_provisiones, 0) / 100))::numeric AS costo_mensual
-     FROM personal_cargos p
-     JOIN categorias_personal c ON c.id = p.categoria_id
-     WHERE c.metodo_costo = 'nomina_sede'
-       AND p.sede_id = $1
-     ORDER BY p.sueldo_base DESC, p.cargo ASC;`,
-    [sedeId]
+    if (rol.esAsignado) {
+      rolesAsignados.push({
+        id: rol.id,
+        cargo: rol.cargo,
+        sueldoBase: rol.sueldoBase,
+        provisionesPct: rol.provisionesPct,
+        costoMensual: rol.costoMensual,
+        porcentajePool: poolTotal > 0 ? rol.costoMensual / poolTotal : 0,
+        porcentajeDistribucion: 1,
+        valorAsignado: desglose.valor,
+      });
+      totalAsignado += desglose.valor;
+    } else {
+      rolesDistribuidos.push({
+        id: rol.id,
+        cargo: rol.cargo,
+        sueldoBase: rol.sueldoBase,
+        provisionesPct: rol.provisionesPct,
+        costoMensual: rol.costoMensual,
+        porcentajePool: poolTotal > 0 ? rol.costoMensual / poolTotal : 0,
+        porcentajeDistribucion:
+          rol.costoMensual > 0 ? desglose.valor / rol.costoMensual : 0,
+        valorAsignado: desglose.valor,
+      });
+      totalDistribuido += desglose.valor;
+    }
+  }
+
+  rolesDistribuidos.sort(
+    (a, b) => b.costoMensual - a.costoMensual || String(a.cargo).localeCompare(String(b.cargo))
+  );
+  rolesAsignados.sort(
+    (a, b) => b.costoMensual - a.costoMensual || String(a.cargo).localeCompare(String(b.cargo))
   );
 
   const adicionalesRes = await client.query(
@@ -196,61 +335,25 @@ const obtenerDetalleNominaAdministrativaSede = async (client, sedeId) => {
     [sedeId]
   );
 
-  const poolTotal = rolesDistribuidosRes.rows.reduce(
-    (suma, rol) => suma + numero(rol.costo_mensual),
-    0
-  );
-  const distribucionSede = distribuirNominaPorVolumen(poolTotal, volumenes);
-  const totalDistribuido = numero(distribucionSede.get(String(sedeId)));
-  const asignaciones = distribuirNominaPorVolumen(
-    totalDistribuido,
-    rolesDistribuidosRes.rows.map((rol) => ({
-      id: String(rol.id),
-      volumen: numero(rol.costo_mensual),
-    }))
-  );
-
-  const rolesDistribuidos = rolesDistribuidosRes.rows.map((rol) => {
-    const costoMensual = numero(rol.costo_mensual);
-    return {
-      id: rol.id,
-      cargo: rol.cargo,
-      sueldoBase: numero(rol.sueldo_base),
-      provisionesPct: numero(rol.porcentaje_provisiones),
-      costoMensual,
-      porcentajePool: poolTotal > 0 ? costoMensual / poolTotal : 0,
-      porcentajeDistribucion,
-      valorAsignado: numero(asignaciones.get(String(rol.id))),
-    };
-  });
-
-  const rolesAsignados = rolesAsignadosRes.rows.map((rol) => ({
-    id: rol.id,
-    cargo: rol.cargo,
-    sueldoBase: numero(rol.sueldo_base),
-    provisionesPct: numero(rol.porcentaje_provisiones),
-    costoMensual: numero(rol.costo_mensual),
-    porcentajePool: poolTotal > 0 ? numero(rol.costo_mensual) / poolTotal : 0,
-    porcentajeDistribucion: 1,
-    valorAsignado: numero(rol.costo_mensual),
-  }));
-
   const adicionales = adicionalesRes.rows.map((item) => ({
     id: item.id,
     nombre: item.nombre,
     valorMensual: numero(item.valor_mensual),
   }));
 
-  const totalAsignado = rolesAsignados.reduce((suma, rol) => suma + rol.valorAsignado, 0);
-  const totalAdicional = adicionales.reduce((suma, item) => suma + item.valorMensual, 0);
+  const totalAdicional = adicionales.reduce(
+    (suma, item) => suma + item.valorMensual,
+    0
+  );
   const baseAdmin = numero(sede.base_admin);
+  const volumenSede = numero(sedeBase.volumen);
 
   return {
     sedeId: sede.id,
     nombreSede: sede.nombre,
     volumenSede,
-    volumenTotal,
-    porcentajeDistribucion,
+    volumenTotal: base.volumenTotal,
+    porcentajeDistribucion: poolTotal > 0 ? totalDistribuido / poolTotal : 0,
     poolTotal,
     baseAdmin,
     totalDistribuido,
@@ -265,6 +368,8 @@ const obtenerDetalleNominaAdministrativaSede = async (client, sedeId) => {
 
 module.exports = {
   distribuirNominaPorVolumen,
+  distribuirCostoEntreSedes,
+  esMetodoAdministrativo,
   obtenerNominaAdministrativaPorSede,
   obtenerDetalleNominaAdministrativaSede,
 };

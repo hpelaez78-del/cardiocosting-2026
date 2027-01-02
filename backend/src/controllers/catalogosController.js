@@ -13,7 +13,7 @@ const {
   obtenerRubroCosto,
 } = require('../services/catalogosService');
 
-const METODOS_COSTO = ['minutos', 'fijo_examen', 'nomina_sede', 'nomina_distribuida'];
+const METODOS_COSTO = ['minutos', 'fijo_examen', 'nomina_distribuida'];
 const GRUPOS_RUBRO = [
   'Personal',
   'Costos directos',
@@ -67,7 +67,7 @@ const leerCategoria = (body, { idObligatorio = false } = {}) => {
   });
 
   if (!METODOS_COSTO.includes(metodoCosto)) {
-    throw errorValidacion('El método de costo debe ser: minutos, fijo_examen, nomina_sede o nomina_distribuida.');
+    throw errorValidacion('El método de costo debe ser: minutos, fijo_examen o nomina_distribuida.');
   }
 
   return {
@@ -176,7 +176,7 @@ const updateCategoriaPersonal = async (req, res) => {
       max: 30,
     });
     if (!METODOS_COSTO.includes(metodoCosto)) {
-      throw errorValidacion('El método de costo debe ser: minutos, fijo_examen, nomina_sede o nomina_distribuida.');
+      throw errorValidacion('El método de costo debe ser: minutos, fijo_examen o nomina_distribuida.');
     }
 
     if (metodoCosto !== actual.metodo_costo) {

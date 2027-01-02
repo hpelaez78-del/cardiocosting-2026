@@ -277,7 +277,7 @@ export default function EvaluadorSede({ embebido = false, vista = 'todo' }) {
             <li><strong>Desglose:</strong> pulsa <strong>Desglose</strong> en un examen para ver personal directo, honorarios, insumos, depreciación, costo fijo y el detalle de los roles que aportan minutos.</li>
             <li><strong>Personal directo:</strong> se cargan en Personal con sueldo y provisiones, y se asignan por minutos en Exámenes. El costo directo se calcula por las sedes donde participa el cargo; el tiempo restante se registra como costo indirecto de esas sedes.</li>
             <li><strong>Personal por honorarios:</strong> se carga en Personal y su costo es un valor fijo por examen y por sede, que se define en Exámenes → Honorarios fijos.</li>
-            <li><strong>Personal administrativo:</strong> su nómina se distribuye por volumen entre todas las sedes; no se asigna por minutos a los exámenes.</li>
+            <li><strong>Personal administrativo:</strong> su nómina se asigna a una o varias sedes. Una sede recibe el 100 %; varias sedes se reparten por volumen solo entre las seleccionadas.</li>
             <li><strong>Utilidad:</strong> tarifa menos costo total.</li>
             <li><strong>Margen %:</strong> utilidad dividida por la tarifa. Un margen negativo indica que la tarifa no cubre el costo.</li>
           </ul>
@@ -392,7 +392,9 @@ export default function EvaluadorSede({ embebido = false, vista = 'todo' }) {
                   <h2 className="mt-1 text-lg font-bold text-slate-900">Detalle por rubro de la sede</h2>
                 </div>
                 <div className="text-right text-xs text-slate-500">
-                  <p>Nómina administrativa distribuida desde Personal: <strong className="text-slate-700">{formatearMoneda(evaluacion.nominaAdminPersonal)}</strong></p>
+                  <p>Nómina administrativa total: <strong className="text-slate-700">{formatearMoneda(evaluacion.nominaAdminPersonal)}</strong></p>
+                  <p className="mt-1">Nómina administrativa asignada a la sede: <strong className="text-slate-700">{formatearMoneda(evaluacion.nominaAdminAsignada)}</strong></p>
+                  <p className="mt-1">Nómina administrativa compartida (distribuida): <strong className="text-slate-700">{formatearMoneda(evaluacion.nominaAdminDistribuida)}</strong></p>
                   <p className="mt-1">Indirectos de personal directo: <strong className="text-slate-700">{formatearMoneda(evaluacion.costosIndirectosPersonal)}</strong></p>
                   <p className="mt-1">Costos globales distribuidos: <strong className="text-slate-700">{formatearMoneda(evaluacion.costosGlobalesDistribuidos)}</strong></p>
                   <p className="mt-1">Total costos fijos: <strong className="text-slate-700">{formatearMoneda(evaluacion.costosFijosPorRubro.reduce((suma, rubro) => suma + (Number(rubro.valorMensual) || 0), 0))}</strong></p>
